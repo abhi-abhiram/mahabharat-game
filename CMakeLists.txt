@@ -14,22 +14,37 @@ include(cmake/deps.cmake)
 include(cmake/shaders.cmake)
 
 add_shader(mesh)
+add_shader(shadow)
+add_shader(sky)
+add_shader(tonemap)
+
+if(NOT EXISTS ${CMAKE_SOURCE_DIR}/assets/.complete)
+  find_package(Python3 REQUIRED COMPONENTS Interpreter)
+  execute_process(COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/fetch_assets.py COMMAND_ERROR_IS_FATAL ANY)
+endif()
+file(MAKE_DIRECTORY ${BIN_DIR})
+file(CREATE_LINK ${CMAKE_SOURCE_DIR}/assets ${BIN_DIR}/assets SYMBOLIC)
 
 add_executable(game
   src/main.cpp
   src/app.cpp
   src/camera.cpp
   src/input.cpp
+  src/image.cpp
   src/mesh.cpp
+  src/model.cpp
   src/renderer.cpp
   src/scene.cpp
+  src/shadow.cpp
+  src/sky.cpp
   src/state.cpp
   src/rhi/sdlgpu/rhi.cpp
   src/rhi/sdlgpu/ui.cpp
 )
 target_include_directories(game PRIVATE src)
-target_link_libraries(game PRIVATE SDL3::SDL3 glm::glm imgui)
+target_link_libraries(game PRIVATE SDL3::SDL3 glm::glm imgui fastgltf::fastgltf stb)
 target_compile_definitions(game PRIVATE GLM_FORCE_DEPTH_ZERO_TO_ONE GLM_FORCE_RADIANS)
-target_compile_options(game PRIVATE -Wall -Wextra -Wpedantic)
+# Designated initializers leave defaulted fields out on purpose.
+target_compile_options(game PRIVATE -Wall -Wextra -Wpedantic -Wno-missing-field-initializers)
 set_target_properties(game PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${BIN_DIR})
 add_dependencies(game shaders)
