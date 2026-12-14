@@ -8,9 +8,9 @@ function(add_shader name)
     add_custom_command(
       OUTPUT ${out}
       COMMAND ${CMAKE_COMMAND} -E make_directory ${BIN_DIR}/shaders
-      COMMAND ${SLANGC} ${src} -entry ${stage} -target spirv -profile spirv_1_3
-              -matrix-layout-column-major -fvk-use-entrypoint-name -o ${out}
-      DEPENDS ${src}
+      COMMAND ${SLANGC} ${src} -entry ${stage} -target spirv -profile spirv_1_0
+              -matrix-layout-column-major -fvk-use-entrypoint-name -I ${CMAKE_SOURCE_DIR}/shaders -o ${out}
+      DEPENDS ${src} ${CMAKE_SOURCE_DIR}/shaders/common.slang
       COMMENT "slang ${name}.${stage}")
     list(APPEND outs ${out})
   endforeach()

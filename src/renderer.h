@@ -1,12 +1,13 @@
 #pragma once
 
+#include <array>
 #include <expected>
-#include <span>
 #include <string>
 #include <vector>
 
+#include "model.h"
 #include "rhi/rhi.h"
-#include "scene.h"
+#include "sky.h"
 #include "state.h"
 
 struct GpuMesh {
@@ -15,12 +16,28 @@ struct GpuMesh {
   uint32_t count;
 };
 
-struct Renderer {
-  rhi::Own<rhi::Pipeline> pipe;
-  std::vector<GpuMesh> meshes;  // indexed by Shape
-  rhi::Own<rhi::Texture> color;
-  rhi::Own<rhi::Texture> depth;
+struct GpuMaterial {
+  Material m;
+  std::array<const rhi::Texture*, 4> maps;  // base, normal, mr, ao
 };
 
-std::expected<Renderer, std::string> renderer(rhi::Gpu& gpu);
-void render(Renderer& r, rhi::Gpu& gpu, const State& s, std::span<const Item> items);
+struct Item {
+  uint32_t mesh;
+  uint32_t material;
+  glm::mat4 at;
+};
+
+struct Renderer {
+  rhi::Own<rhi::Pipeline> mesh, shadow, sky, tonemap;
+  rhi::Own<rhi::Sampler> repeat, clamp, compare;
+  std::vector<rhi::Own<rhi::Texture>> textures;
+  std::vector<GpuMesh> meshes;
+  std::vector<GpuMaterial> materials;
+  std::vector<Item> items;
+  Sky light;
+  rhi::Own<rhi::Texture> env, shadow_map;
+  rhi::Own<rhi::Texture> hdr, depth, ldr;  // sized to the screen
+};
+
+std::expected<Renderer, std::string> renderer(rhi::Gpu& gpu, const std::vector<Model>& world, Sky sky);
+void render(Renderer& r, rhi::Gpu& gpu, const State& s);
