@@ -27,3 +27,10 @@ if(NOT SLANGC)
     DOWNLOAD_ONLY YES)
   set(SLANGC ${slang_SOURCE_DIR}/bin/slangc)
 endif()
+
+CPMAddPackage(NAME fastgltf GITHUB_REPOSITORY spnda/fastgltf GIT_TAG v1.0.2
+  OPTIONS "FASTGLTF_COMPILE_AS_CPP20 ON")
+
+CPMAddPackage(NAME stb GITHUB_REPOSITORY nothings/stb GIT_TAG 21866938dc8288aec83f31bb02e655a0d3847cd7 DOWNLOAD_ONLY YES)
+add_library(stb INTERFACE)
+target_include_directories(stb SYSTEM INTERFACE ${stb_SOURCE_DIR})

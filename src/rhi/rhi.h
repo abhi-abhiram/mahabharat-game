@@ -6,6 +6,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <initializer_list>
 #include <memory>
 #include <optional>
 #include <span>
@@ -22,6 +23,7 @@ namespace rhi {
 struct Gpu;
 struct Buffer;
 struct Texture;
+struct Sampler;
 struct Pipeline;
 struct Frame;
 struct Pass;
@@ -30,6 +32,7 @@ struct Free {
   void operator()(Gpu*) const;
   void operator()(Buffer*) const;
   void operator()(Texture*) const;
+  void operator()(Sampler*) const;
   void operator()(Pipeline*) const;
   void operator()(Frame*) const;
   void operator()(Pass*) const;
@@ -39,16 +42,50 @@ template <class T>
 using Own = std::unique_ptr<T, Free>;
 
 enum class Use { vertex, index };
-enum class Format { screen, depth };
+enum class Format { screen, rgba8, srgb8, rgba16f, depth };
 enum class Attr { vec2, vec3, vec4 };
 enum class Stage { vertex, fragment };
+enum class Cull { none, back };
+enum class Filter { linear, nearest };
+enum class Wrap { repeat, clamp };
+
+struct TextureDesc {
+  Format format;
+  glm::uvec2 size;
+  uint32_t layers = 1;
+  bool mips = false;
+};
+
+struct SamplerDesc {
+  Filter filter = Filter::linear;
+  Wrap wrap = Wrap::repeat;
+  float aniso = 0;
+  bool compare = false;  // depth comparison, for shadow maps
+};
 
 struct PipelineDesc {
   std::string shader;
   std::vector<Attr> layout;
+  std::vector<Format> colors{Format::screen};
+  bool depth = true;
+  bool depth_write = true;
+  Cull cull = Cull::back;
+  bool bias = false;
   int vs_uniforms = 0;
   int fs_uniforms = 0;
-  bool depth = true;
+  int fs_samplers = 0;
+};
+
+struct PassDesc {
+  Texture* color = nullptr;
+  Texture* depth = nullptr;
+  uint32_t layer = 0;  // depth layer to render into
+  std::optional<glm::vec4> clear;
+};
+
+struct Bind {
+  const Texture* tex;
+  const Sampler* smp;
 };
 
 std::expected<Own<Gpu>, std::string> gpu(SDL_Window* window);
@@ -61,8 +98,13 @@ Own<Buffer> buffer(Gpu& gpu, Use use, std::span<const T> data) {
   return buffer(gpu, use, std::as_bytes(data));
 }
 
-Own<Texture> texture(Gpu& gpu, Format format, glm::uvec2 size);
+Own<Texture> texture(Gpu& gpu, const TextureDesc& desc);
+// Fills the top mip of layer 0, then builds the rest of the mip chain.
+void upload(Gpu& gpu, Texture& tex, std::span<const std::byte> pixels);
 glm::uvec2 size(const Texture& tex);
+uint32_t mips(const Texture& tex);
+
+Own<Sampler> sampler(Gpu& gpu, const SamplerDesc& desc);
 
 std::expected<Own<Pipeline>, std::string> pipeline(Gpu& gpu, const PipelineDesc& desc);
 
@@ -72,9 +114,11 @@ glm::uvec2 size(const Frame& frame);
 void submit(Own<Frame> frame);
 
 // The pass ends when the returned handle is destroyed.
-Own<Pass> pass(Frame& frame, Texture& color, Texture* depth, std::optional<glm::vec4> clear);
+Own<Pass> pass(Frame& frame, const PassDesc& desc);
 void bind(Pass& pass, const Pipeline& pipe);
+void textures(Pass& pass, Stage stage, std::initializer_list<Bind> binds);
 void draw(Pass& pass, const Buffer& verts, const Buffer& idx, uint32_t count);
+void draw(Pass& pass, uint32_t vertices);
 
 void push(Frame& frame, Stage stage, uint32_t slot, std::span<const std::byte> data);
 

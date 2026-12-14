@@ -23,6 +23,12 @@ struct Texture {
   SDL_GPUTexture* tex;
   SDL_GPUTextureFormat format;
   glm::uvec2 size;
+  uint32_t mips;
+};
+
+struct Sampler {
+  SDL_GPUDevice* dev;
+  SDL_GPUSampler* smp;
 };
 
 struct Pipeline {

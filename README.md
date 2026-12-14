@@ -4,7 +4,7 @@ A small, semi-realistic 3D action demo set in a single arena. Custom C++ engine 
 
 ## Build
 
-Needs CMake 3.28+ and a C++23 compiler. SDL3, GLM, Dear ImGui and the Slang shader compiler are found on the system or downloaded by CMake.
+Needs CMake 3.28+, a C++23 compiler and Python 3. SDL3, GLM, Dear ImGui, fastgltf, stb and the Slang shader compiler are found on the system or downloaded by CMake. The first configure also runs `tools/fetch_assets.py`, which downloads about 30 MB of CC0 assets from [Poly Haven](https://polyhaven.com) into `assets/` (not committed).
 
 ```sh
 cmake -S . -B build
@@ -12,7 +12,16 @@ cmake --build build -j
 ./build/bin/game
 ```
 
-`./build/bin/game --shot out.png` renders a few frames, saves a screenshot and quits.
+`./build/bin/game --shot out.png` renders a few frames, saves a screenshot and quits. Add `--cam x,y,z,yaw,pitch` to choose the view.
+
+A Debug build (`-DCMAKE_BUILD_TYPE=Debug`) turns on SDL GPU checks and the Vulkan validation layers (package `vulkan-validation-layers`).
+
+## Rendering
+
+- HDR rendering, tonemapped with AgX (Blender's default view transform, so assets look like they do in Blender)
+- Metallic-roughness PBR with normal maps (glTF materials)
+- Sky lighting baked from an HDRI: spherical harmonics for diffuse, mipmapped reflections for specular. The sun is cut out of the HDRI and becomes the shadow-casting light, so they always agree
+- Three cascaded, texel-snapped sun shadow maps with PCF
 
 ## Controls
 
@@ -30,13 +39,18 @@ cmake --build build -j
 
 ```
 shaders/          Slang shaders, compiled to SPIR-V at build time
+tools/            Asset download script
 src/rhi/rhi.h     GPU interface the renderer talks to
 src/rhi/sdlgpu/   SDL GPU backend (the only code that calls SDL GPU)
-src/renderer.*    Draws a frame
+src/renderer.*    Draws a frame: shadows, PBR scene + sky, tonemap, UI
+src/shadow.*      Cascaded shadow fitting
+src/sky.*         Bakes sun, SH lighting and reflections from an HDRI
+src/model.*       glTF loading, materials, placement
+src/image.*       Image and HDR decoding
+src/scene.*       Arena blockout and the level
+src/mesh.*        Procedural shapes
 src/state.*       Game state: start() and step(state, input, dt)
 src/camera.*      Free-fly camera
-src/scene.*       Arena blockout
-src/mesh.*        Procedural shapes
 src/input.*       Reads keyboard and mouse into an Input snapshot
 ```
 
