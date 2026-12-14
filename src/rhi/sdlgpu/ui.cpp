@@ -43,7 +43,7 @@ void draw(rhi::Frame& f, rhi::Texture& target) {
   ImGui::Render();
   ImDrawData* data = ImGui::GetDrawData();
   ImGui_ImplSDLGPU3_PrepareDrawData(data, f.cmd);
-  auto p = rhi::pass(f, target, nullptr, std::nullopt);
+  auto p = rhi::pass(f, {.color = &target});
   ImGui_ImplSDLGPU3_RenderDrawData(data, f.cmd, p->pass);
 }
 
