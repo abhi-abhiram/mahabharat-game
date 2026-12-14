@@ -21,7 +21,10 @@ Mesh quad(glm::vec3 n, glm::vec3 u) {
   const glm::vec3 v = glm::cross(n, u);
   const glm::vec3 c = n * 0.5f;
   return {
-      {{c - u * 0.5f - v * 0.5f, n}, {c + u * 0.5f - v * 0.5f, n}, {c + u * 0.5f + v * 0.5f, n}, {c - u * 0.5f + v * 0.5f, n}},
+      {{c - u * 0.5f - v * 0.5f, n, {0, 1}},
+       {c + u * 0.5f - v * 0.5f, n, {1, 1}},
+       {c + u * 0.5f + v * 0.5f, n, {1, 0}},
+       {c - u * 0.5f + v * 0.5f, n, {0, 0}}},
       {0, 1, 2, 0, 2, 3},
   };
 }
@@ -51,12 +54,12 @@ Mesh cube() {
 Mesh cylinder(int sides) {
   const auto n = static_cast<uint32_t>(sides);
   const auto angle = [n](uint32_t i) { return 2.0f * std::numbers::pi_v<float> * i / n; };
-  const auto ring = std::views::iota(0u, n + 1) | std::views::transform(angle);
 
   Mesh side;
-  for (float a : ring) {
-    side.verts.push_back({around(a) * 0.5f + glm::vec3{0, -0.5f, 0}, around(a)});
-    side.verts.push_back({around(a) * 0.5f + glm::vec3{0, 0.5f, 0}, around(a)});
+  for (uint32_t i = 0; i <= n; ++i) {
+    const float a = angle(i), u = static_cast<float>(i) / n;
+    side.verts.push_back({around(a) * 0.5f + glm::vec3{0, -0.5f, 0}, around(a), {u, 1}});
+    side.verts.push_back({around(a) * 0.5f + glm::vec3{0, 0.5f, 0}, around(a), {u, 0}});
   }
   for (uint32_t i = 0; i < n; ++i) {
     const uint32_t b0 = i * 2, t0 = b0 + 1, b1 = b0 + 2, t1 = b0 + 3;
@@ -65,8 +68,11 @@ Mesh cylinder(int sides) {
 
   const auto cap = [&](float y) {
     const glm::vec3 normal{0, y > 0 ? 1.0f : -1.0f, 0};
-    Mesh m{{{{0, y, 0}, normal}}, {}};
-    for (float a : ring) m.verts.push_back({around(a) * 0.5f + glm::vec3{0, y, 0}, normal});
+    Mesh m{{{{0, y, 0}, normal, {0.5f, 0.5f}}}, {}};
+    for (uint32_t i = 0; i <= n; ++i) {
+      const glm::vec3 p = around(angle(i)) * 0.5f;
+      m.verts.push_back({p + glm::vec3{0, y, 0}, normal, {p.x + 0.5f, p.z + 0.5f}});
+    }
     for (uint32_t i = 1; i <= n; ++i) {
       if (y > 0)
         m.idx.insert(m.idx.end(), {0, i, i + 1});
