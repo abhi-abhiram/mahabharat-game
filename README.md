@@ -57,7 +57,8 @@ src/renderer.*    Draws a frame: shadows, painted scene + backdrop, bloom, tonem
 src/shadow.*      Cascaded shadow fitting
 src/look.*        Lighting moods
 src/gpu_data.h    Data sent to the shaders
-src/knobs.*       Tuning panel, and saving its settings as text
+src/panel.*       The elephant's tuning panel
+kit/              Small modules for any project; each has an example that is also its test
 src/model.*       glTF loading, materials, placement
 src/image.*       Image decoding
 src/scene.*       What is in the level

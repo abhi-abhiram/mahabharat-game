@@ -19,6 +19,7 @@ Small, semi-realistic 3D action demo based on the Mahabharata, set in a single a
   - SDL creates a Vulkan 1.0 device: compile to SPIR-V 1.0, and use `SV_VulkanVertexID`, not `SV_VertexID` (which needs draw-parameters support).
 - Assets come from `tools/fetch_assets.py` (CC0, Poly Haven) and are not committed. Add new ones to that script.
 - Colors in code are authored in sRGB and converted to linear before lighting.
+- Code that any project could use goes in `kit/<name>/`: `<name>.h` is its whole documentation, and `example.cpp` shows it in use and tests it. Kit code never uses the game's.
 
 ## Check
 
