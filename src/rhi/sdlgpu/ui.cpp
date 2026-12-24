@@ -17,7 +17,13 @@ Ui::~Ui() {
 std::expected<Ui, std::string> init(rhi::Gpu& g, SDL_Window* window) {
   ImGui::CreateContext();
   ImGui::GetIO().IniFilename = nullptr;
+  ImGui::GetIO().ConfigWindowsMoveFromTitleBarOnly = true;  // a near miss on a slider must not drag the panel
   ImGui::StyleColorsDark();
+  ImGuiStyle& style = ImGui::GetStyle();
+  style.FontSizeBase = 17;
+  style.FrameRounding = style.GrabRounding = style.WindowRounding = 5;
+  style.ItemSpacing = {8, 6};
+  style.Colors[ImGuiCol_WindowBg].w = 0.88f;
 
   if (!ImGui_ImplSDL3_InitForSDLGPU(window)) return std::unexpected("imgui sdl3 init failed");
 
@@ -32,6 +38,7 @@ std::expected<Ui, std::string> init(rhi::Gpu& g, SDL_Window* window) {
 void feed(const SDL_Event& e) { ImGui_ImplSDL3_ProcessEvent(&e); }
 bool wants_mouse() { return ImGui::GetIO().WantCaptureMouse; }
 bool wants_keys() { return ImGui::GetIO().WantCaptureKeyboard; }
+bool busy() { return ImGui::IsAnyItemActive(); }
 
 void begin() {
   ImGui_ImplSDLGPU3_NewFrame();

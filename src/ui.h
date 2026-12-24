@@ -24,6 +24,7 @@ std::expected<Ui, std::string> init(rhi::Gpu& gpu, SDL_Window* window);
 void feed(const SDL_Event& e);
 bool wants_mouse();
 bool wants_keys();
+bool busy();  // a widget is being dragged or typed in
 void begin();
 void draw(rhi::Frame& frame, rhi::Texture& target);
 
