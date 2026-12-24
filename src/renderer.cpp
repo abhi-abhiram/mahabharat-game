@@ -24,16 +24,37 @@ constexpr int bloom_levels = 6;
 
 enum Default { white_srgb, white, flat_normal };
 
-rhi::Own<rhi::Texture> upload(rhi::Gpu& gpu, const Image& img) {
+rhi::Own<rhi::Texture> upload(rhi::Gpu& gpu, const assets::Image& img) {
   auto tex = rhi::texture(gpu, {img.srgb ? rhi::Format::srgb8 : rhi::Format::rgba8, img.size, 1, true});
   rhi::upload(gpu, *tex, std::as_bytes(std::span{img.rgba}));
   return tex;
 }
 
-GpuMesh upload(rhi::Gpu& gpu, const Mesh& m) {
-  return {rhi::buffer(gpu, rhi::Use::vertex, std::span{m.verts}), rhi::buffer(gpu, rhi::Use::index, std::span{m.idx}),
+// The tuning values are optional; without them the carving is flat and the old paint is the paint.
+std::vector<Vertex> vertices(const assets::Mesh& m) {
+  const auto extra = [&](const char* name) {
+    const auto it = m.extra.find(name);
+    return it == m.extra.end() ? nullptr : it->second.data();
+  };
+  const glm::vec4 *old = extra("_OLD"), *soft = extra("_SOFT"), *form = extra("_FORM");
+  std::vector<Vertex> out;
+  out.reserve(m.verts.size());
+  for (size_t i = 0; i < m.verts.size(); ++i) {
+    const assets::Vertex& v = m.verts[i];
+    out.push_back({v.pos, v.normal, v.uv, v.color, old ? glm::vec3{old[i]} : v.color,
+                   soft ? soft[i] : glm::vec4{v.normal, 0}, form ? form[i] : glm::vec4{0, 1, 0, 0}});
+  }
+  return out;
+}
+
+GpuMesh upload(rhi::Gpu& gpu, const assets::Mesh& m) {
+  const std::vector<Vertex> verts = vertices(m);
+  return {rhi::buffer(gpu, rhi::Use::vertex, std::span{verts}), rhi::buffer(gpu, rhi::Use::index, std::span{m.idx}),
           static_cast<uint32_t>(m.idx.size())};
 }
+
+// A picture of one color.
+assets::Image solid(std::array<uint8_t, 4> rgba, bool srgb) { return {{1, 1}, {rgba.begin(), rgba.end()}, srgb}; }
 
 Surface surface(std::string_view name) {
   static constexpr std::array<std::string_view, surface_count> names{"skin", "gold", "cloth", "green",
@@ -42,23 +63,23 @@ Surface surface(std::string_view name) {
   return it == names.end() ? eyes : static_cast<Surface>(it - names.begin());
 }
 
-void add(Renderer& r, rhi::Gpu& gpu, const Model& model, uint32_t version) {
+void add(Renderer& r, rhi::Gpu& gpu, const assets::Model& model, uint32_t version) {
   const auto mesh0 = static_cast<uint32_t>(r.meshes.size());
   const auto mat0 = static_cast<uint32_t>(r.materials.size());
   const size_t tex0 = r.textures.size();
 
-  for (const Image& img : model.images) r.textures.push_back(upload(gpu, img));
-  for (const Mesh& m : model.meshes) r.meshes.push_back(upload(gpu, m));
+  for (const assets::Image& img : model.images) r.textures.push_back(upload(gpu, img));
+  for (const assets::Mesh& m : model.meshes) r.meshes.push_back(upload(gpu, m));
 
   const auto map = [&](int i, Default fallback) {
     return (i >= 0 ? r.textures[tex0 + i] : r.textures[fallback]).get();
   };
-  for (const Material& m : model.materials)
+  for (const assets::Material& m : model.materials)
     r.materials.push_back({m,
                            surface(m.name),
                            {map(m.base, white_srgb), map(m.normal, flat_normal), map(m.mr, white), map(m.ao, white)}});
 
-  for (const Part& p : model.parts) r.items.push_back({version, mesh0 + p.mesh, mat0 + p.material, p.at});
+  for (const assets::Part& p : model.parts) r.items.push_back({version, mesh0 + p.mesh, mat0 + p.material, p.at});
 }
 
 void fit(Renderer& r, rhi::Gpu& gpu, glm::uvec2 size) {
@@ -130,7 +151,7 @@ void bloom(Renderer& r, rhi::Frame& frame) {
 
 }  // namespace
 
-std::expected<Renderer, std::string> renderer(rhi::Gpu& gpu, const std::vector<Model>& world) {
+std::expected<Renderer, std::string> renderer(rhi::Gpu& gpu, const std::vector<assets::Model>& world) {
   using rhi::Attr;
   using rhi::Format;
   const std::vector<Attr> layout{vertex_layout.begin(), vertex_layout.end()};
@@ -177,7 +198,7 @@ std::expected<Renderer, std::string> renderer(rhi::Gpu& gpu, const std::vector<M
       .compare = rhi::sampler(gpu, {.wrap = rhi::Wrap::clamp, .compare = true}),
   };
 
-  for (const Image& img :
+  for (const assets::Image& img :
        {solid({255, 255, 255, 255}, true), solid({255, 255, 255, 255}, false), solid({128, 128, 255, 255}, false)})
     r.textures.push_back(upload(gpu, img));
 
@@ -223,7 +244,7 @@ void render(Renderer& r, rhi::Gpu& gpu, const State& state) {
     for (const Item& it : shown) {
       const GpuMaterial& mat = r.materials[it.material];
       push(*frame, MeshVs{view_proj, it.at, glm::transpose(glm::inverse(it.at)), carve(s.set.carving, mat.surface)});
-      push(*frame, MaterialFs{mat.m.color, {mat.m.metal, mat.m.rough, mat.m.tile, mat.surface}});
+      push(*frame, MaterialFs{mat.m.color, {mat.m.metal, mat.m.rough, 0, mat.surface}});
       rhi::textures(*pass, rhi::Stage::fragment,
                     {{mat.maps[0], r.repeat.get()},
                      {mat.maps[1], r.repeat.get()},

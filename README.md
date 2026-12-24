@@ -59,10 +59,7 @@ src/look.*        Lighting moods
 src/gpu_data.h    Data sent to the shaders
 src/panel.*       The elephant's tuning panel
 kit/              Small modules for any project; each has an example that is also its test
-src/model.*       glTF loading, materials, placement
-src/image.*       Image decoding
 src/scene.*       What is in the level
-src/mesh.*        Procedural shapes
 src/state.*       Game state: start() and step(state, input, dt)
 src/camera.*      Free-fly camera
 src/input.*       Reads keyboard and mouse into an Input snapshot

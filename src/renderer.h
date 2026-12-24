@@ -5,7 +5,7 @@
 #include <string>
 #include <vector>
 
-#include "model.h"
+#include "kit/assets/assets.h"
 #include "rhi/rhi.h"
 #include "state.h"
 
@@ -16,7 +16,7 @@ struct GpuMesh {
 };
 
 struct GpuMaterial {
-  Material m;
+  assets::Material m;
   Surface surface;
   std::array<const rhi::Texture*, 4> maps;  // base, normal, mr, ao
 };
@@ -41,5 +41,5 @@ struct Renderer {
   std::vector<rhi::Own<rhi::Texture>> down, up;  // bloom, each half the size of the one before
 };
 
-std::expected<Renderer, std::string> renderer(rhi::Gpu& gpu, const std::vector<Model>& world);
+std::expected<Renderer, std::string> renderer(rhi::Gpu& gpu, const std::vector<assets::Model>& world);
 void render(Renderer& r, rhi::Gpu& gpu, const State& s);

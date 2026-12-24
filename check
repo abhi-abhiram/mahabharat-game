@@ -20,27 +20,25 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 BUILD = ROOT / "build-debug"
 MAX_LINES = 450
-KIT_LINES = 200  # a whole kit module, without its example and test helpers
+KIT_LINES = 250  # a whole kit module, without its example and fake_* test helpers
 
 # The map of the code: what each module does, and which others it may include. Enforced by `rules`.
 MODULES = {
     "main": ("The game loop. All reading and writing of files happens here", "app input panel state ui"),
     "app": ("Opens the window, the graphics card and the level", "renderer rhi scene ui"),
-    "renderer": ("Draws a frame: shadows, scene, glow, final picture", "gpu_data model rhi shadow state ui"),
-    "gpu_data": ("What C++ sends to the shaders", "mesh rhi shadow state"),
+    "renderer": ("Draws a frame: shadows, scene, glow, final picture", "gpu_data kit/assets rhi shadow state ui"),
+    "gpu_data": ("What C++ sends to the shaders", "rhi shadow state"),
     "panel": ("The elephant's tuning panel, and its settings as text", "kit/knobs state"),
     "state": ("The game's state and its step function", "camera input look"),
-    "scene": ("What is in the level", "model"),
-    "model": ("Loads glTF files", "image mesh"),
+    "scene": ("What is in the level", "kit/assets"),
     "shadow": ("Fits the sun's shadow maps to the view", "camera"),
     "camera": ("Flying camera", "input"),
     "input": ("Keyboard and mouse as a value", "ui"),
     "ui": ("Starts and draws Dear ImGui", "rhi"),
     "rhi": ("Talks to the graphics card", ""),
     "look": ("Lighting moods", ""),
-    "mesh": ("Vertices and simple shapes", ""),
-    "image": ("Loads pictures", ""),
     # Reusable in any project: may include other kit modules, never the game.
+    "kit/assets": ("Loads 3D models and their pictures from glTF files", ""),
     "kit/knobs": ("Sliders, color pickers and boxes for C++ values, and saving them as text", ""),
 }
 
@@ -49,8 +47,8 @@ LIBRARIES = {
     "SDL3/SDL_gpu.h": "rhi",
     "SDL3/": "app input main rhi",
     "imgui": "kit/knobs panel ui",
-    "fastgltf/": "model",
-    "stb": "image",
+    "fastgltf/": "kit/assets",
+    "stb": "kit/assets",
 }
 
 # What a healthy run of the game may print.
@@ -110,12 +108,14 @@ def rules():
         name = f"kit/{folder.name}"
         if not (folder / "example.cpp").exists():
             out.append(f"{name}: no example.cpp. Every kit module has one; it shows the module in use and tests it.")
-        n = sum(len(p.read_text().splitlines()) for p in folder.iterdir() if p.stem == folder.name)
+        n = sum(len(p.read_text().splitlines()) for p in sources(name) if p.name != "example.cpp" and not p.name.startswith("fake_"))
         if n > KIT_LINES:
             out.append(f"{name}: {n} lines, the limit is {KIT_LINES}. It may be doing more than one job.")
     for p in [*sources("src", "kit", "tests"), *(ROOT / "shaders").glob("*.slang")]:
         if (n := len(p.read_text().splitlines())) > MAX_LINES:
             out.append(f"{p.relative_to(ROOT)}: {n} lines, the limit is {MAX_LINES}. Split it by job.")
+    ignored = run("git", "check-ignore", *(p.relative_to(ROOT) for p in sources("src", "kit", "tests")))[1]
+    out += [f"{f}: git ignores this file, so it would never be saved. Fix .gitignore." for f in ignored.splitlines()]
     for p in (ROOT / "tools").rglob("*.py"):
         try:
             ast.parse(p.read_text())
@@ -177,7 +177,7 @@ class Shader:
 def layout():
     header = (ROOT / "src/gpu_data.h").read_text()
     ours = {m for m in re.findall(r"^struct (\w+)", header, re.M)}
-    out, seen, asserts = [], set(), []
+    out, seen, asserts = [], {"Vertex"}, []
 
     def must(what, message):
         asserts.append(f'static_assert({what}, "{message}");')
@@ -203,7 +203,7 @@ def layout():
             for var, t in s.variables("Input"):
                 if (var, "Location") in s.marks:
                     at, m = s.marks[var, "Location"], var.split("_", 1)[1]
-                    where = f"input {at} of {source} is '{m}', which doesn't match Vertex in src/mesh.h and vertex_layout in src/gpu_data.h"
+                    where = f"input {at} of {source} is '{m}', which doesn't match Vertex and vertex_layout in src/gpu_data.h"
                     must(f"offsetof(Vertex, {m}) == start_of({at}) && sizeof(Vertex::{m}) == {s.size(t)}", where)
     out += [f"src/gpu_data.h: no shader uses '{name}'. Delete it." for name in sorted(ours - seen)]
     for path in (ROOT / "shaders").glob("*.slang"):
@@ -218,7 +218,7 @@ constexpr size_t start_of(size_t n) {
   for (size_t i = 0; i < n; ++i) at += vertex_layout[i] == rhi::Attr::vec2 ? 8 : vertex_layout[i] == rhi::Attr::vec3 ? 12 : 16;
   return at;
 }
-static_assert(start_of(vertex_layout.size()) == sizeof(Vertex), "vertex_layout in src/gpu_data.h must list every member of Vertex in src/mesh.h");
+static_assert(start_of(vertex_layout.size()) == sizeof(Vertex), "vertex_layout in src/gpu_data.h must list every member of Vertex");
 """ + "\n".join(asserts))
     entry = next(e for e in json.loads((BUILD / "compile_commands.json").read_text()) if e["file"].endswith("src/renderer.cpp"))
     flags = [f for f in shlex.split(entry["command"]) if not f.endswith((".cpp", ".o")) and f not in ("-c", "-o")]

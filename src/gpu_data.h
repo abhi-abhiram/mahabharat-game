@@ -8,10 +8,20 @@
 #include <glm/mat4x4.hpp>
 #include <glm/vec4.hpp>
 
-#include "mesh.h"
 #include "rhi/rhi.h"
 #include "shadow.h"
 #include "state.h"
+
+struct Vertex {
+  glm::vec3 pos;
+  glm::vec3 normal;
+  glm::vec2 uv;
+  glm::vec3 color;
+  // For tuning the model live; see tools/arcane/live.py.
+  glm::vec3 old;   // the first paint
+  glm::vec4 soft;  // xyz: normal without the carving, w: how far the carving stands off the smooth shape
+  glm::vec4 form;  // x: relief, y: occlusion, z: gold line work, w: green cloth
+};
 
 // The members of Vertex, in order.
 constexpr std::array vertex_layout{rhi::Attr::vec3, rhi::Attr::vec3, rhi::Attr::vec2, rhi::Attr::vec3,

@@ -24,7 +24,7 @@ struct LightFs {
 
 struct MaterialFs {
     float4 color;
-    float4 pbr;  // x: metal, y: rough, z: uv tile, w: surface
+    float4 pbr;  // x: metal, y: rough, w: surface
 };
 
 // The tuning panel. Tints and shines are indexed by Surface in src/state.h.
@@ -172,7 +172,7 @@ float3 grade(float3 c, int surface) {
 
 [shader("fragment")]
 float4 fs(VOut i) : SV_Target {
-    float2 uv = i.uv * mat.pbr.z;
+    float2 uv = i.uv;
     float3 geo = normalize(i.normal);
     float width;
     float3 n = perturb(geo, i.world, uv, normal_map.Sample(uv).xyz * 2 - 1, width);

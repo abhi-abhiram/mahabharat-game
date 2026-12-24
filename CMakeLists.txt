@@ -27,15 +27,13 @@ file(MAKE_DIRECTORY ${BIN_DIR})
 file(CREATE_LINK ${CMAKE_SOURCE_DIR}/assets ${BIN_DIR}/assets SYMBOLIC)
 
 add_executable(game
+  kit/assets/assets.cpp
   kit/knobs/knobs.cpp
   src/main.cpp
   src/app.cpp
   src/camera.cpp
   src/input.cpp
   src/look.cpp
-  src/image.cpp
-  src/mesh.cpp
-  src/model.cpp
   src/panel.cpp
   src/renderer.cpp
   src/scene.cpp
@@ -65,5 +63,7 @@ function(add_check name)
 endfunction()
 
 add_custom_target(tests)
+add_check(kit_assets kit/assets/example.cpp kit/assets/assets.cpp)
+target_link_libraries(kit_assets PRIVATE fastgltf::fastgltf stb)
 add_check(kit_knobs kit/knobs/example.cpp kit/knobs/knobs.cpp)
 add_check(panel tests/panel_test.cpp src/panel.cpp src/state.cpp src/look.cpp src/camera.cpp kit/knobs/knobs.cpp)
