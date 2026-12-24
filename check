@@ -1,0 +1,277 @@
+#!/usr/bin/env python3
+"""Checks everything this project promises. Silent about what is fine; every failure says how to fix it.
+
+./check             everything
+./check rules lint  only these steps
+./check fix         rewrites the code in the project's format
+"""
+
+import ast
+import json
+import os
+import re
+import shlex
+import subprocess
+import sys
+import time
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+BUILD = ROOT / "build-debug"
+MAX_LINES = 450
+
+# The map of the code: what each module does, and which others it may include. Enforced by `rules`.
+MODULES = {
+    "main": ("The game loop. All reading and writing of files happens here", "app input knobs state ui"),
+    "app": ("Opens the window, the graphics card and the level", "renderer rhi scene ui"),
+    "renderer": ("Draws a frame: shadows, scene, glow, final picture", "gpu_data model rhi shadow state ui"),
+    "gpu_data": ("What C++ sends to the shaders", "mesh rhi shadow state"),
+    "knobs": ("The tuning panel, and its settings as text", "state"),
+    "state": ("The game's state and its step function", "camera input look"),
+    "scene": ("What is in the level", "model"),
+    "model": ("Loads glTF files", "image mesh"),
+    "shadow": ("Fits the sun's shadow maps to the view", "camera"),
+    "camera": ("Flying camera", "input"),
+    "input": ("Keyboard and mouse as a value", "ui"),
+    "ui": ("Starts and draws Dear ImGui", "rhi"),
+    "rhi": ("Talks to the graphics card", ""),
+    "look": ("Lighting moods", ""),
+    "mesh": ("Vertices and simple shapes", ""),
+    "image": ("Loads pictures", ""),
+}
+
+# Libraries that only some modules may touch. The first match counts.
+LIBRARIES = {
+    "SDL3/SDL_gpu.h": "rhi",
+    "SDL3/": "app input main rhi",
+    "imgui": "knobs ui",
+    "fastgltf/": "model",
+    "stb": "image",
+}
+
+# What a healthy run of the game may print.
+QUIET = re.compile(r"radv is not a conformant|^saved |^\[Vulkan Loader\]|^\s*$")
+
+
+def run(*cmd, limit=120, **kw):
+    try:
+        p = subprocess.run([str(c) for c in cmd], cwd=ROOT, text=True, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=limit, **kw)
+        return p.returncode, p.stdout
+    except subprocess.TimeoutExpired as e:
+        said = (e.output or b"").decode(errors="replace")
+        return 1, f"{said}\nerror: {Path(cmd[0]).name} did not finish in {limit} seconds and was stopped"
+
+
+def sources(*folders):
+    return sorted(p for f in folders for p in (ROOT / f).rglob("*") if p.suffix in (".cpp", ".h"))
+
+
+def module(path):
+    """src/rhi/sdlgpu/rhi.cpp -> rhi, src/knobs.h -> knobs"""
+    name = Path(path).stem
+    return "rhi" if Path(path).parts[0] == "rhi" and name != "ui" else name
+
+
+def rules():
+    out, used = [], {m: set() for m in MODULES}
+    for p in sources("src"):
+        rel, me = p.relative_to(ROOT), module(p.relative_to(ROOT / "src"))
+        if me not in MODULES:
+            out.append(f"{rel}: new module '{me}'. Add it to MODULES in ./check, with what it does and what it may include.")
+            continue
+        for n, line in enumerate(p.read_text().splitlines(), 1):
+            if m := re.match(r'#include "(.+)"', line):
+                other = module(m[1])
+                used[me].add(other)
+                if other != me and other not in MODULES[me][1].split():
+                    out.append(f"{rel}:{n}: '{me}' may not include '{other}'. Pass the data in as a value, or allow it in MODULES in ./check.")
+                if "sdlgpu" in m[1] and "sdlgpu" not in p.parts:
+                    out.append(f"{rel}:{n}: only src/rhi/sdlgpu/ may include {m[1]}. Use rhi/rhi.h.")
+            elif m := re.match(r"#include <(.+)>", line):
+                owners = next((o for lib, o in LIBRARIES.items() if m[1].startswith(lib)), None)
+                if owners and me not in owners.split():
+                    out.append(f"{rel}:{n}: '{me}' may not include <{m[1]}>. Go through the module that owns it: {owners}.")
+    for me, (_, uses) in MODULES.items():
+        for other in uses.split():
+            if other not in used[me]:
+                out.append(f"check: MODULES lets '{me}' include '{other}', but it doesn't. Remove it, so the map stays true.")
+            if me in MODULES[other][1].split():
+                out.append(f"check: '{me}' and '{other}' include each other. Move what they share into one of them.")
+    for p in [*sources("src", "tests"), *(ROOT / "shaders").glob("*.slang")]:
+        if (n := len(p.read_text().splitlines())) > MAX_LINES:
+            out.append(f"{p.relative_to(ROOT)}: {n} lines, the limit is {MAX_LINES}. Split it by job.")
+    for p in (ROOT / "tools").rglob("*.py"):
+        try:
+            ast.parse(p.read_text())
+        except SyntaxError as e:
+            out.append(f"{p.relative_to(ROOT)}:{e.lineno}: {e.msg}")
+    return out
+
+
+def style():
+    code, text = run("clang-format", "--dry-run", "-Werror", *sources("src", "tests"))
+    files = sorted({line.split(":")[0].removeprefix(f"{ROOT}/") for line in text.splitlines() if "error:" in line})
+    return [f"{f}: not in the project's format. Run ./check fix." for f in files] or ([text] if code else [])
+
+
+def build():
+    code, text = run("cmake", "-S", ".", "-B", BUILD, "-DCMAKE_BUILD_TYPE=Debug", limit=900)  # the first one downloads libraries
+    if not code:
+        code, text = run("cmake", "--build", BUILD, "-j", os.cpu_count(), "--target", "game", "knobs_test", limit=900)
+    return [line for line in text.splitlines() if re.search(r"error|Error", line)] or [text] if code else []
+
+
+def lint():
+    def one(p):
+        return run("clang-tidy", "-p", BUILD, "--quiet", p)[1].splitlines()
+
+    with ThreadPoolExecutor(max(1, os.cpu_count() // 2)) as pool:
+        lines = {line for part in pool.map(one, [p for p in sources("src") if p.suffix == ".cpp"]) for line in part}
+    ours = (f"{ROOT}/src/", f"{ROOT}/tests/")
+    return sorted(line.removeprefix(f"{ROOT}/") for line in lines if line.startswith(ours) and " error: " in line)
+
+
+class Shader:
+    """The data layout of a compiled shader, read from its disassembly."""
+
+    def __init__(self, path):
+        self.name = path.name
+        text = run("spirv-dis", path)[1]
+        self.ops = {m[1]: (m[2], m[3].split()) for m in re.finditer(r"^\s*(%\S+) = (Op\w+) ?(.*)$", text, re.M)}
+        self.members = {(m[1], int(m[2])): m[3] for m in re.finditer(r'OpMemberName (%\S+) (\d+) "(\w+)"', text)}
+        self.offsets = {(m[1], int(m[2])): int(m[3]) for m in re.finditer(r"OpMemberDecorate (%\S+) (\d+) Offset (\d+)", text)}
+        self.marks = {(m[1], m[2]): int(m[3]) for m in re.finditer(r"OpDecorate (%\S+) (\w+) (\d+)", text)}
+
+    def size(self, t):
+        op, args = self.ops[t]
+        if op == "OpTypeVector" or op == "OpTypeMatrix":
+            return self.size(args[0]) * int(args[1])
+        if op == "OpTypeArray":
+            return self.marks[t, "ArrayStride"] * int(self.ops[args[1]][1][1])
+        if op == "OpTypeStruct":
+            return self.offsets[t, len(args) - 1] + self.size(args[-1])
+        return int(args[0]) // 8
+
+    def variables(self, storage):
+        for name, (op, args) in self.ops.items():
+            if op == "OpVariable" and args[1] == storage:
+                yield name, self.ops[args[0]][1][1]
+
+
+def layout():
+    header = (ROOT / "src/gpu_data.h").read_text()
+    ours = {m for m in re.findall(r"^struct (\w+)", header, re.M)}
+    out, seen, asserts = [], set(), []
+
+    def must(what, message):
+        asserts.append(f'static_assert({what}, "{message}");')
+
+    for path in sorted((BUILD / "bin/shaders").glob("*.spv")):
+        s = Shader(path)
+        source = f"shaders/{s.name.split('.')[0]}.slang"
+        for var, struct in s.variables("Uniform"):
+            name = struct[1:].removesuffix("_std140")
+            seen.add(name)
+            if name not in ours:
+                out.append(f"{source}: '{name}' has no struct of that name in src/gpu_data.h. Add it there.")
+                continue
+            twin = f"{name} differs between {source} and src/gpu_data.h:"
+            stage = {"vs": "vertex", "fs": "fragment"}[s.name.split(".")[1]]
+            must(f"{name}::slot == {s.marks[var, 'Binding']}", f"{twin} the binding number is {s.marks[var, 'Binding']} in the shader")
+            must(f"{name}::stage == rhi::Stage::{stage}", f"{twin} the shader uses it in the {stage} stage")
+            must(f"sizeof({name}) == {s.size(struct)}", f"{twin} the shader's is {s.size(struct)} bytes. Give both the same members")
+            for i, t in enumerate(s.ops[struct][1]):
+                m, at = s.members[struct, i], s.offsets[struct, i]
+                must(f"offsetof({name}, {m}) == {at}", f"{twin} {m} starts at byte {at} in the shader. Give both the same order")
+        if s.name.endswith(".vs.spv"):
+            for var, t in s.variables("Input"):
+                if (var, "Location") in s.marks:
+                    at, m = s.marks[var, "Location"], var.split("_", 1)[1]
+                    where = f"input {at} of {source} is '{m}', which doesn't match Vertex in src/mesh.h and vertex_layout in src/gpu_data.h"
+                    must(f"offsetof(Vertex, {m}) == start_of({at}) && sizeof(Vertex::{m}) == {s.size(t)}", where)
+    out += [f"src/gpu_data.h: no shader uses '{name}'. Delete it." for name in sorted(ours - seen)]
+    for path in (ROOT / "shaders").glob("*.slang"):
+        for name, value in re.findall(r"\b([A-Z_]+) = (\d+)", " ".join(re.findall(r"static const int (.*);", path.read_text()))):
+            must(f"{name.lower()} == {value}", f"{name} in shaders/{path.name} is not Surface::{name.lower()} in src/state.h")
+
+    test = BUILD / "layout_check.cpp"
+    test.write_text("""#include "gpu_data.h"
+#include <cstddef>
+constexpr size_t start_of(size_t n) {
+  size_t at = 0;
+  for (size_t i = 0; i < n; ++i) at += vertex_layout[i] == rhi::Attr::vec2 ? 8 : vertex_layout[i] == rhi::Attr::vec3 ? 12 : 16;
+  return at;
+}
+static_assert(start_of(vertex_layout.size()) == sizeof(Vertex), "vertex_layout in src/gpu_data.h must list every member of Vertex in src/mesh.h");
+""" + "\n".join(asserts))
+    entry = next(e for e in json.loads((BUILD / "compile_commands.json").read_text()) if e["file"].endswith("src/renderer.cpp"))
+    flags = [f for f in shlex.split(entry["command"]) if not f.endswith((".cpp", ".o")) and f not in ("-c", "-o")]
+    code, text = run(*flags, "-fsyntax-only", test)
+    errors = re.findall(r"static assertion failed: (.*)", text) or re.findall(r"error: (.*)", text)
+    return out + (errors or [text] if code else [])
+
+
+def test():
+    code, text = run(BUILD / "knobs_test", env=os.environ | {"ASAN_OPTIONS": "detect_leaks=0"})
+    return text.splitlines()[:30] if code else []
+
+
+def game():
+    """Draws the game off screen, with the graphics card's own error checking on."""
+    if not (ROOT / "assets/models/arcane_elephant/arcane_elephant.glb").exists():
+        return ["no elephant in assets/. Run tools/fetch_assets.py."]
+
+    def shot(name, *args):
+        picture = BUILD / f"check-{name}.png"
+        picture.unlink(missing_ok=True)
+        # SDL_ASSERT: quit on a failed check inside SDL, where it would otherwise wait for someone to answer.
+        env = os.environ | {"SDL_VIDEO_DRIVER": "offscreen", "SDL_ASSERT": "abort", "VK_LOADER_DEBUG": "layer"}
+        code, text = run(BUILD / "bin/game", *args, "--shot", picture, limit=60, env=env)
+        out = [f"{name}: {line}" for line in text.splitlines() if not QUIET.search(line)][:15]
+        if code:
+            out.append(f"{name}: the game ended with code {code}")
+        if "VK_LAYER_KHRONOS_validation" not in text:
+            out.append(f"{name}: error checking was off. Install vulkan-validation-layers.")
+        if not picture.exists() or picture.stat().st_size < 100_000:
+            out.append(f"{name}: the picture is missing or empty. Look at {picture.relative_to(ROOT)}.")
+        return out
+
+    with ThreadPoolExecutor(2) as pool:
+        runs = [pool.submit(shot, "now", "--panel"), pool.submit(shot, "before", "--before")]
+        return [line for r in runs for line in r.result()]
+
+
+def timed(step):
+    began = time.time()
+    try:
+        problems = step()
+    except FileNotFoundError as e:
+        problems = [f"{e.filename} is not installed or was not built."]
+    return problems, time.time() - began
+
+
+def main(names):
+    if names == ["fix"]:
+        return run("clang-format", "-i", *sources("src", "tests"))[0]
+    first, second = [rules, style, build], [layout, lint, test, game]  # the second group needs a finished build
+    known = {s.__name__: s for s in first + second}
+    if unknown := set(names) - set(known):
+        print(f"unknown step: {', '.join(unknown)}. Steps: {', '.join(known)}, fix")
+        return 2
+    failed = False
+    for group in (first, second):
+        steps = [s for s in group if not names or s.__name__ in names]
+        with ThreadPoolExecutor(len(steps) or 1) as pool:
+            for step, (problems, took) in zip(steps, pool.map(timed, steps)):
+                print(f"{'FAIL' if problems else 'ok  '} {step.__name__:7} {took:4.1f}s", flush=True)
+                for p in problems[:40]:
+                    print(f"     {p}")
+                failed |= bool(problems)
+        if failed:
+            break
+    return int(failed)
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
