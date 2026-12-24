@@ -4,7 +4,7 @@
 #include <imgui_impl_sdl3.h>
 #include <imgui_impl_sdlgpu3.h>
 
-#include "rhi/sdlgpu/types.h"
+#include "kit/gpu/sdl.h"
 
 namespace ui {
 
@@ -15,7 +15,7 @@ Ui::~Ui() {
   ImGui::DestroyContext();
 }
 
-std::expected<Ui, std::string> init(rhi::Gpu& g, SDL_Window* window) {
+std::expected<Ui, std::string> init(gpu::Card& card, SDL_Window* window) {
   ImGui::CreateContext();
   ImGui::GetIO().IniFilename = nullptr;
   ImGui::GetIO().ConfigWindowsMoveFromTitleBarOnly = true;  // a near miss on a slider must not drag the panel
@@ -29,8 +29,8 @@ std::expected<Ui, std::string> init(rhi::Gpu& g, SDL_Window* window) {
   if (!ImGui_ImplSDL3_InitForSDLGPU(window)) return std::unexpected("imgui sdl3 init failed");
 
   ImGui_ImplSDLGPU3_InitInfo info{};
-  info.Device = g.dev;
-  info.ColorTargetFormat = g.screen;
+  info.Device = card.dev;
+  info.ColorTargetFormat = card.screen;
   if (!ImGui_ImplSDLGPU3_Init(&info)) return std::unexpected("imgui sdlgpu init failed");
 
   return Ui(true);
@@ -47,11 +47,11 @@ void begin() {
   ImGui::NewFrame();
 }
 
-void draw(rhi::Frame& f, rhi::Texture& target) {
+void draw(gpu::Frame& f, gpu::Texture& target) {
   ImGui::Render();
   ImDrawData* data = ImGui::GetDrawData();
   ImGui_ImplSDLGPU3_PrepareDrawData(data, f.cmd);
-  auto p = rhi::pass(f, {.color = &target});
+  auto p = gpu::pass(f, {.color = &target});
   ImGui_ImplSDLGPU3_RenderDrawData(data, f.cmd, p->pass);
 }
 

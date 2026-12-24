@@ -51,8 +51,6 @@ The panel works on `live.glb`, a full-density model (9.7M triangles) painted per
 ```
 shaders/          Slang shaders, compiled to SPIR-V at build time
 tools/            Asset download and elephant build scripts
-src/rhi/rhi.h     GPU interface the renderer talks to
-src/rhi/sdlgpu/   SDL GPU backend (the only code that calls SDL GPU)
 src/renderer.*    Draws a frame: shadows, painted scene + backdrop, bloom, tonemap, UI
 src/shadow.*      Cascaded shadow fitting
 src/look.*        Lighting moods

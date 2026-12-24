@@ -8,7 +8,7 @@
 #include <glm/mat4x4.hpp>
 #include <glm/vec4.hpp>
 
-#include "rhi/rhi.h"
+#include "kit/gpu/gpu.h"
 #include "shadow.h"
 #include "state.h"
 
@@ -24,12 +24,12 @@ struct Vertex {
 };
 
 // The members of Vertex, in order.
-constexpr std::array vertex_layout{rhi::Attr::vec3, rhi::Attr::vec3, rhi::Attr::vec2, rhi::Attr::vec3,
-                                   rhi::Attr::vec3, rhi::Attr::vec4, rhi::Attr::vec4};
+constexpr std::array vertex_layout{gpu::Attr::vec3, gpu::Attr::vec3, gpu::Attr::vec2, gpu::Attr::vec3,
+                                   gpu::Attr::vec3, gpu::Attr::vec4, gpu::Attr::vec4};
 
 // `slot` is the shader's binding number.
 struct MeshVs {
-  static constexpr auto stage = rhi::Stage::vertex;
+  static constexpr auto stage = gpu::Stage::vertex;
   static constexpr uint32_t slot = 0;
   glm::mat4 view_proj;
   glm::mat4 model;
@@ -38,7 +38,7 @@ struct MeshVs {
 };
 
 struct ShadowVs {
-  static constexpr auto stage = rhi::Stage::vertex;
+  static constexpr auto stage = gpu::Stage::vertex;
   static constexpr uint32_t slot = 0;
   glm::mat4 view_proj;
   glm::mat4 model;
@@ -46,7 +46,7 @@ struct ShadowVs {
 };
 
 struct LightFs {
-  static constexpr auto stage = rhi::Stage::fragment;
+  static constexpr auto stage = gpu::Stage::fragment;
   static constexpr uint32_t slot = 0;
   std::array<glm::mat4, cascade_count> cascades;
   glm::vec4 splits;
@@ -62,14 +62,14 @@ struct LightFs {
 };
 
 struct MaterialFs {
-  static constexpr auto stage = rhi::Stage::fragment;
+  static constexpr auto stage = gpu::Stage::fragment;
   static constexpr uint32_t slot = 1;
   glm::vec4 color;
   glm::vec4 pbr;
 };
 
 struct KnobsFs {
-  static constexpr auto stage = rhi::Stage::fragment;
+  static constexpr auto stage = gpu::Stage::fragment;
   static constexpr uint32_t slot = 2;
   glm::vec4 steps;                              // tones, ragged, clay, clean
   glm::vec4 glints;                             // glint, glint size, edge start, edge end
@@ -79,7 +79,7 @@ struct KnobsFs {
 };
 
 struct SkyFs {
-  static constexpr auto stage = rhi::Stage::fragment;
+  static constexpr auto stage = gpu::Stage::fragment;
   static constexpr uint32_t slot = 0;
   glm::mat4 inv_view_proj;
   glm::vec4 eye;
@@ -89,13 +89,13 @@ struct SkyFs {
 };
 
 struct BloomFs {
-  static constexpr auto stage = rhi::Stage::fragment;
+  static constexpr auto stage = gpu::Stage::fragment;
   static constexpr uint32_t slot = 0;
   glm::vec4 params;
 };
 
 struct ToneFs {
-  static constexpr auto stage = rhi::Stage::fragment;
+  static constexpr auto stage = gpu::Stage::fragment;
   static constexpr uint32_t slot = 0;
   glm::vec4 params;
   glm::vec4 lens;

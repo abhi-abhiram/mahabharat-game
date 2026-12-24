@@ -5,14 +5,14 @@ Small, semi-realistic 3D action demo based on the Mahabharata, set in a single a
 ## Code rules
 
 1. **Functional first.** Write in the style of "Functional Programming in Scala": pure functions, immutable values, plain structs in and out. Use mutation only where it's required (GPU resources, OS handles, event polling) or where it clearly improves performance.
-2. **Super simple names and APIs.** Short verbs and nouns: `step`, `fly`, `draw`, `cube()`, `rhi::buffer(...)`. No managers, factories or class hierarchies.
+2. **Super simple names and APIs.** Short verbs and nouns: `step`, `fly`, `draw`, `cube()`, `gpu::buffer(...)`. No managers, factories or class hierarchies.
 3. **Few comments.** Comment only the non-obvious "why". Don't narrate the code.
 
 ## Architecture
 
-- Functional core, imperative shell: `State next = step(state, input, dt)`. Side effects (window, GPU, input) stay in `main.cpp`, `input.cpp`, `app.cpp` and the RHI backend.
-- `src/rhi/rhi.h` is the only GPU API the renderer and game use. Only `src/rhi/sdlgpu/` includes `SDL_gpu.h`, so the backend can be swapped (e.g. for Vulkan) without touching callers.
-- Ownership through `rhi::Own<T>` (RAII); render passes end when their handle is destroyed.
+- Functional core, imperative shell: `State next = step(state, input, dt)`. Side effects (window, GPU, input) stay in `main.cpp`, `input.cpp`, `app.cpp` and `kit/gpu`.
+- `kit/gpu/gpu.h` is the only GPU API the renderer and game use. Only `kit/gpu/` includes `SDL_gpu.h`, so what is underneath can be swapped (e.g. for Vulkan) without touching callers.
+- Ownership through `gpu::Own<T>` (RAII); render passes end when their handle is destroyed.
 - Shaders are Slang in `shaders/<name>.slang` with entry points `vs` and `fs`, registered with `add_shader(<name>)` in `CMakeLists.txt`. Shared helpers live in `shaders/common.slang`.
   - SDL GPU binding rule for SPIR-V: vertex samplers set 0, vertex uniforms set 1, fragment samplers set 2, fragment uniforms set 3.
   - Data sent to shaders lives in `src/gpu_data.h`. Each struct has a twin of the same name in the shader; use only vec4 and mat4.

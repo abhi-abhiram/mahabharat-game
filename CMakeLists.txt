@@ -28,6 +28,7 @@ file(CREATE_LINK ${CMAKE_SOURCE_DIR}/assets ${BIN_DIR}/assets SYMBOLIC)
 
 add_executable(game
   kit/assets/assets.cpp
+  kit/gpu/gpu.cpp
   kit/knobs/knobs.cpp
   src/main.cpp
   src/app.cpp
@@ -39,8 +40,7 @@ add_executable(game
   src/scene.cpp
   src/shadow.cpp
   src/state.cpp
-  src/rhi/sdlgpu/rhi.cpp
-  src/rhi/sdlgpu/ui.cpp
+  src/ui.cpp
 )
 target_include_directories(game PRIVATE src .)
 target_link_libraries(game PRIVATE SDL3::SDL3 glm::glm imgui fastgltf::fastgltf stb)
@@ -65,5 +65,9 @@ endfunction()
 add_custom_target(tests)
 add_check(kit_assets kit/assets/example.cpp kit/assets/assets.cpp)
 target_link_libraries(kit_assets PRIVATE fastgltf::fastgltf stb)
+add_check(kit_gpu kit/gpu/example.cpp kit/gpu/gpu.cpp)
+target_link_libraries(kit_gpu PRIVATE SDL3::SDL3)
+compile_shader(kit/gpu/example.slang ${CMAKE_BINARY_DIR}/tests/shaders shader_kit_gpu)
+add_dependencies(kit_gpu shader_kit_gpu)
 add_check(kit_knobs kit/knobs/example.cpp kit/knobs/knobs.cpp)
 add_check(panel tests/panel_test.cpp src/panel.cpp src/state.cpp src/look.cpp src/camera.cpp kit/knobs/knobs.cpp)

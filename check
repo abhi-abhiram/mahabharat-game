@@ -21,31 +21,33 @@ ROOT = Path(__file__).resolve().parent
 BUILD = ROOT / "build-debug"
 MAX_LINES = 450
 KIT_LINES = 250  # a whole kit module, without its example and fake_* test helpers
+KIT_LINES_OF = {"kit/gpu": 600}  # one job, but SDL's setup lists are long
+KIT_HEADER = 150  # <name>.h is a kit module's whole documentation, so it has to stay a quick read
 
 # The map of the code: what each module does, and which others it may include. Enforced by `rules`.
 MODULES = {
     "main": ("The game loop. All reading and writing of files happens here", "app input panel state ui"),
-    "app": ("Opens the window, the graphics card and the level", "renderer rhi scene ui"),
-    "renderer": ("Draws a frame: shadows, scene, glow, final picture", "gpu_data kit/assets rhi shadow state ui"),
-    "gpu_data": ("What C++ sends to the shaders", "rhi shadow state"),
+    "app": ("Opens the window, the graphics card and the level", "kit/gpu renderer scene ui"),
+    "renderer": ("Draws a frame: shadows, scene, glow, final picture", "gpu_data kit/assets kit/gpu shadow state ui"),
+    "gpu_data": ("What C++ sends to the shaders", "kit/gpu shadow state"),
     "panel": ("The elephant's tuning panel, and its settings as text", "kit/knobs state"),
     "state": ("The game's state and its step function", "camera input look"),
     "scene": ("What is in the level", "kit/assets"),
     "shadow": ("Fits the sun's shadow maps to the view", "camera"),
     "camera": ("Flying camera", "input"),
     "input": ("Keyboard and mouse as a value", "ui"),
-    "ui": ("Starts and draws Dear ImGui", "rhi"),
-    "rhi": ("Talks to the graphics card", ""),
+    "ui": ("Starts and draws Dear ImGui", "kit/gpu"),
     "look": ("Lighting moods", ""),
     # Reusable in any project: may include other kit modules, never the game.
     "kit/assets": ("Loads 3D models and their pictures from glTF files", ""),
+    "kit/gpu": ("Talks to the graphics card: buffers, textures, pipelines, drawing", ""),
     "kit/knobs": ("Sliders, color pickers and boxes for C++ values, and saving them as text", ""),
 }
 
 # Libraries that only some modules may touch. The first match counts.
 LIBRARIES = {
-    "SDL3/SDL_gpu.h": "rhi",
-    "SDL3/": "app input main rhi",
+    "SDL3/SDL_gpu.h": "kit/gpu",
+    "SDL3/": "app input kit/gpu main",
     "imgui": "kit/knobs panel ui",
     "fastgltf/": "kit/assets",
     "stb": "kit/assets",
@@ -69,11 +71,9 @@ def sources(*folders):
 
 
 def module(path):
-    """rhi/sdlgpu/rhi.cpp -> rhi, panel.h -> panel, kit/knobs/knobs.h -> kit/knobs"""
-    parts, name = Path(path).parts, Path(path).stem
-    if parts[0] == "kit":
-        return "/".join(parts[:2])
-    return "rhi" if parts[0] == "rhi" and name != "ui" else name
+    """panel.h -> panel, kit/knobs/knobs.h -> kit/knobs"""
+    parts = Path(path).parts
+    return "/".join(parts[:2]) if parts[0] == "kit" else Path(path).stem
 
 
 def rules():
@@ -90,8 +90,8 @@ def rules():
                 used[me].add(other)
                 if other != me and other not in MODULES[me][1].split():
                     out.append(f"{rel}:{n}: '{me}' may not include '{other}'. Pass the data in as a value, or allow it in MODULES in ./check.")
-                if "sdlgpu" in m[1] and "sdlgpu" not in p.parts:
-                    out.append(f"{rel}:{n}: only src/rhi/sdlgpu/ may include {m[1]}. Use rhi/rhi.h.")
+                if m[1] == "kit/gpu/sdl.h" and me not in ("kit/gpu", "ui"):
+                    out.append(f"{rel}:{n}: only 'ui' may look inside kit/gpu. Use kit/gpu/gpu.h.")
             elif m := re.match(r"#include <(.+)>", line):
                 owners = next((o for lib, o in LIBRARIES.items() if m[1].startswith(lib)), None)
                 if owners and me not in owners.split():
@@ -109,8 +109,11 @@ def rules():
         if not (folder / "example.cpp").exists():
             out.append(f"{name}: no example.cpp. Every kit module has one; it shows the module in use and tests it.")
         n = sum(len(p.read_text().splitlines()) for p in sources(name) if p.name != "example.cpp" and not p.name.startswith("fake_"))
-        if n > KIT_LINES:
-            out.append(f"{name}: {n} lines, the limit is {KIT_LINES}. It may be doing more than one job.")
+        if n > (most := KIT_LINES_OF.get(name, KIT_LINES)):
+            out.append(f"{name}: {n} lines, the limit is {most}. It may be doing more than one job.")
+        header = folder / f"{folder.name}.h"
+        if not header.exists() or len(header.read_text().splitlines()) > KIT_HEADER:
+            out.append(f"{name}/{folder.name}.h: must exist and have at most {KIT_HEADER} lines. It is the module's whole documentation.")
     for p in [*sources("src", "kit", "tests"), *(ROOT / "shaders").glob("*.slang")]:
         if (n := len(p.read_text().splitlines())) > MAX_LINES:
             out.append(f"{p.relative_to(ROOT)}: {n} lines, the limit is {MAX_LINES}. Split it by job.")
@@ -194,7 +197,7 @@ def layout():
             twin = f"{name} differs between {source} and src/gpu_data.h:"
             stage = {"vs": "vertex", "fs": "fragment"}[s.name.split(".")[1]]
             must(f"{name}::slot == {s.marks[var, 'Binding']}", f"{twin} the binding number is {s.marks[var, 'Binding']} in the shader")
-            must(f"{name}::stage == rhi::Stage::{stage}", f"{twin} the shader uses it in the {stage} stage")
+            must(f"{name}::stage == gpu::Stage::{stage}", f"{twin} the shader uses it in the {stage} stage")
             must(f"sizeof({name}) == {s.size(struct)}", f"{twin} the shader's is {s.size(struct)} bytes. Give both the same members")
             for i, t in enumerate(s.ops[struct][1]):
                 m, at = s.members[struct, i], s.offsets[struct, i]
@@ -215,7 +218,7 @@ def layout():
 #include <cstddef>
 constexpr size_t start_of(size_t n) {
   size_t at = 0;
-  for (size_t i = 0; i < n; ++i) at += vertex_layout[i] == rhi::Attr::vec2 ? 8 : vertex_layout[i] == rhi::Attr::vec3 ? 12 : 16;
+  for (size_t i = 0; i < n; ++i) at += vertex_layout[i] == gpu::Attr::vec2 ? 8 : vertex_layout[i] == gpu::Attr::vec3 ? 12 : 16;
   return at;
 }
 static_assert(start_of(vertex_layout.size()) == sizeof(Vertex), "vertex_layout in src/gpu_data.h must list every member of Vertex");
@@ -229,8 +232,8 @@ static_assert(start_of(vertex_layout.size()) == sizeof(Vertex), "vertex_layout i
 
 def test():
     def one(name):
-        code, text = run(BUILD / "tests" / name, env=os.environ | {"ASAN_OPTIONS": "detect_leaks=0"})
-        return [f"{name}: {line}" for line in text.splitlines()[:20]] if code else []
+        code, text = run(BUILD / "tests" / name, env=os.environ | {"ASAN_OPTIONS": "detect_leaks=0", "SDL_ASSERT": "abort"})
+        return [f"{name}: {line}" for line in text.splitlines()[:20]] if code or "Validation Error" in text else []
 
     names = ["kit_" + p.parent.name for p in (ROOT / "kit").glob("*/example.cpp")] + ["panel"]
     with ThreadPoolExecutor(4) as pool:

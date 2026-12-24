@@ -6,8 +6,8 @@
 #include <memory>
 #include <string>
 
+#include "kit/gpu/gpu.h"
 #include "renderer.h"
-#include "rhi/rhi.h"
 #include "ui.h"
 
 struct CloseWindow {
@@ -19,7 +19,7 @@ using Window = std::unique_ptr<SDL_Window, CloseWindow>;
 // Members are destroyed bottom-up, so GPU resources go before the device and the window.
 struct App {
   Window window;
-  rhi::Own<rhi::Gpu> gpu;
+  gpu::Own<gpu::Card> card;
   ui::Ui ui;
   Renderer renderer;
 };

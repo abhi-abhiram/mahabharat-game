@@ -69,10 +69,8 @@ std::filesystem::path slot_path(int slot) {
 
 void screenshot(App& app, const std::string& path) {
   if (!app.renderer.ldr) return;
-  if (rhi::save(*app.gpu, *app.renderer.ldr, path))
-    SDL_Log("saved %s", path.c_str());
-  else
-    SDL_Log("screenshot failed: %s", SDL_GetError());
+  const auto saved = gpu::save(*app.card, *app.renderer.ldr, path);
+  SDL_Log("%s", saved ? ("saved " + path).c_str() : saved.error().c_str());
 }
 
 int run(const Args& args) {
@@ -114,7 +112,7 @@ int run(const Args& args) {
         if (s.slot != slot) saved = text(s.set = load(slot_path(slot = s.slot)));
       }
     }
-    render(app->renderer, *app->gpu, s);
+    render(app->renderer, *app->card, s);
 
     if (in.shot) screenshot(*app, "shot-" + std::to_string(SDL_GetTicks()) + ".png");
     if (args.shot && frame == 30) {
