@@ -1,6 +1,6 @@
 #include "common.slang"
 
-struct SkyData {
+struct SkyFs {
     float4x4 inv_view_proj;
     float4 eye;  // xyz: camera position
     float4 high;
@@ -8,7 +8,7 @@ struct SkyData {
     float4 low;
 };
 
-[[vk::binding(0, 3)]] ConstantBuffer<SkyData> sky;
+[[vk::binding(0, 3)]] ConstantBuffer<SkyFs> sky;
 
 [shader("vertex")]
 Fullscreen vs(uint id : SV_VulkanVertexID) {

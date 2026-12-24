@@ -1,11 +1,11 @@
 #include "common.slang"
 
-struct ToneData {
+struct ToneFs {
     float4 params;  // x: exposure multiplier, y: contrast, z: saturation, w: glow strength
     float4 lens;    // x: color fringe, y: how dark the corners are
 };
 
-[[vk::binding(0, 3)]] ConstantBuffer<ToneData> tone;
+[[vk::binding(0, 3)]] ConstantBuffer<ToneFs> tone;
 [[vk::binding(0, 2)]] Sampler2D hdr;
 [[vk::binding(1, 2)]] Sampler2D glow;
 

@@ -267,6 +267,7 @@ std::expected<Own<Pipeline>, std::string> pipeline(Gpu& g, const PipelineDesc& d
   vb.input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX;
 
   std::vector<SDL_GPUColorTargetDescription> colors;
+  colors.reserve(d.colors.size());
   for (Format f : d.colors) colors.push_back({.format = format(g, f), .blend_state = {}});
 
   SDL_GPUGraphicsPipelineCreateInfo info{};

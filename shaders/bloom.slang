@@ -1,10 +1,10 @@
 #include "common.slang"
 
-struct BloomData {
+struct BloomFs {
     float4 params;  // xy: texel size of src, z: 0 pick highlights, 1 shrink, 2 grow and add
 };
 
-[[vk::binding(0, 3)]] ConstantBuffer<BloomData> bloom;
+[[vk::binding(0, 3)]] ConstantBuffer<BloomFs> bloom;
 [[vk::binding(0, 2)]] Sampler2D src;
 [[vk::binding(1, 2)]] Sampler2D add;
 

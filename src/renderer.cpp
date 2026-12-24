@@ -8,68 +8,16 @@
 #include <string_view>
 #include <tuple>
 
+#include "gpu_data.h"
 #include "shadow.h"
 #include "ui.h"
 
 namespace {
 
-// Uniform layouts below must match the structs in shaders/*.slang.
-struct MeshVs {
-  glm::mat4 view_proj;
-  glm::mat4 model;
-  glm::mat4 normal;
-  glm::vec4 carve;
-};
-
-struct ShadowVs {
-  glm::mat4 view_proj;
-  glm::mat4 model;
-  glm::vec4 carve;
-};
-
-struct Light {
-  std::array<glm::mat4, cascade_count> cascades;
-  glm::vec4 splits;
-  glm::vec4 texel;
-  glm::vec4 sun;
-  glm::vec4 sun_color;
-  glm::vec4 rim;
-  glm::vec4 rim_color;
-  glm::vec4 sky;
-  glm::vec4 ground;
-  glm::vec4 eye;
-  glm::vec4 forward;
-};
-
-struct MaterialFs {
-  glm::vec4 color;
-  glm::vec4 pbr;
-};
-
-struct KnobsFs {
-  glm::vec4 steps;                              // tones, ragged, clay, clean
-  glm::vec4 glints;                             // glint, glint size, edge start, edge end
-  glm::vec4 relief;                             // creases, ridges, corners, edge strength
-  std::array<glm::vec4, surface_count> tints;   // rgb, richness
-  std::array<glm::vec4, surface_count> shines;  // x: shine
-};
-
-struct SkyFs {
-  glm::mat4 inv_view_proj;
-  glm::vec4 eye;
-  glm::vec4 high;
-  glm::vec4 glow;
-  glm::vec4 low;
-};
-
-struct BloomFs {
-  glm::vec4 params;
-};
-
-struct ToneFs {
-  glm::vec4 params;
-  glm::vec4 lens;
-};
+template <class T>
+void push(rhi::Frame& frame, const T& data) {
+  rhi::push(frame, T::stage, T::slot, data);
+}
 
 constexpr int samples = 4;
 constexpr int bloom_levels = 6;
@@ -128,7 +76,7 @@ void fit(Renderer& r, rhi::Gpu& gpu, glm::uvec2 size) {
   }
 }
 
-Light light(const State& s, const Cascades& c) {
+LightFs light(const State& s, const Cascades& c) {
   const Look& l = s.set.look;
   const Shade& shade = s.set.shade;
   return {
@@ -170,7 +118,7 @@ void bloom(Renderer& r, rhi::Frame& frame) {
   const auto run = [&](rhi::Texture& out, const rhi::Texture& src, const rhi::Texture& add, Mode mode) {
     auto pass = rhi::pass(frame, {.color = &out, .clear = glm::vec4{0}});
     rhi::bind(*pass, *r.bloom);
-    rhi::push(frame, rhi::Stage::fragment, 0, BloomFs{{1.0f / glm::vec2{rhi::size(src)}, mode, 0}});
+    push(frame, BloomFs{{1.0f / glm::vec2{rhi::size(src)}, mode, 0}});
     rhi::textures(*pass, rhi::Stage::fragment, {{&src, r.clamp.get()}, {&add, r.clamp.get()}});
     rhi::draw(*pass, 3);
   };
@@ -185,7 +133,7 @@ void bloom(Renderer& r, rhi::Frame& frame) {
 std::expected<Renderer, std::string> renderer(rhi::Gpu& gpu, const std::vector<Model>& world) {
   using rhi::Attr;
   using rhi::Format;
-  const std::vector<Attr> layout{Attr::vec3, Attr::vec3, Attr::vec2, Attr::vec3, Attr::vec3, Attr::vec4, Attr::vec4};
+  const std::vector<Attr> layout{vertex_layout.begin(), vertex_layout.end()};
 
   auto mesh = rhi::pipeline(gpu, {.shader = "mesh",
                                   .layout = layout,
@@ -260,8 +208,7 @@ void render(Renderer& r, rhi::Gpu& gpu, const State& state) {
     auto pass = rhi::pass(*frame, {.depth = r.shadow_map.get(), .layer = static_cast<uint32_t>(c)});
     rhi::bind(*pass, *r.shadow);
     for (const Item& it : shown) {
-      rhi::push(*frame, rhi::Stage::vertex, 0,
-                ShadowVs{shadows.view_proj[c], it.at, carve(s.set.carving, r.materials[it.material].surface)});
+      push(*frame, ShadowVs{shadows.view_proj[c], it.at, carve(s.set.carving, r.materials[it.material].surface)});
       const GpuMesh& m = r.meshes[it.mesh];
       rhi::draw(*pass, *m.verts, *m.idx, m.count);
     }
@@ -271,14 +218,12 @@ void render(Renderer& r, rhi::Gpu& gpu, const State& state) {
     auto pass = rhi::pass(
         *frame, {.color = r.color.get(), .depth = r.depth.get(), .resolve = r.hdr.get(), .clear = glm::vec4{0}});
     rhi::bind(*pass, *r.mesh);
-    rhi::push(*frame, rhi::Stage::fragment, 0, light(s, shadows));
-    rhi::push(*frame, rhi::Stage::fragment, 2, knobs(s.set));
+    push(*frame, light(s, shadows));
+    push(*frame, knobs(s.set));
     for (const Item& it : shown) {
       const GpuMaterial& mat = r.materials[it.material];
-      rhi::push(*frame, rhi::Stage::vertex, 0,
-                MeshVs{view_proj, it.at, glm::transpose(glm::inverse(it.at)), carve(s.set.carving, mat.surface)});
-      rhi::push(*frame, rhi::Stage::fragment, 1,
-                MaterialFs{mat.m.color, {mat.m.metal, mat.m.rough, mat.m.tile, mat.surface}});
+      push(*frame, MeshVs{view_proj, it.at, glm::transpose(glm::inverse(it.at)), carve(s.set.carving, mat.surface)});
+      push(*frame, MaterialFs{mat.m.color, {mat.m.metal, mat.m.rough, mat.m.tile, mat.surface}});
       rhi::textures(*pass, rhi::Stage::fragment,
                     {{mat.maps[0], r.repeat.get()},
                      {mat.maps[1], r.repeat.get()},
@@ -292,12 +237,11 @@ void render(Renderer& r, rhi::Gpu& gpu, const State& state) {
     rhi::bind(*pass, *r.sky);
     const Look& l = s.set.look;
     const float dim = s.set.finish.backdrop;
-    rhi::push(*frame, rhi::Stage::fragment, 0,
-              SkyFs{glm::inverse(view_proj),
-                    {s.cam.pos, 0},
-                    {l.back_high * dim, 0},
-                    {l.back_glow * dim, 0},
-                    {l.back_low * dim, 0}});
+    push(*frame, SkyFs{glm::inverse(view_proj),
+                       {s.cam.pos, 0},
+                       {l.back_high * dim, 0},
+                       {l.back_glow * dim, 0},
+                       {l.back_low * dim, 0}});
     rhi::draw(*pass, 3);
   }
 
@@ -307,8 +251,8 @@ void render(Renderer& r, rhi::Gpu& gpu, const State& state) {
     auto pass = rhi::pass(*frame, {.color = r.ldr.get(), .clear = glm::vec4{0, 0, 0, 1}});
     rhi::bind(*pass, *r.tonemap);
     const Finish& f = s.set.finish;
-    rhi::push(*frame, rhi::Stage::fragment, 0,
-              ToneFs{{glm::exp2(f.exposure), f.contrast, f.saturation, f.glow}, {f.fringe * 0.0022f, f.corners, 0, 0}});
+    push(*frame,
+         ToneFs{{glm::exp2(f.exposure), f.contrast, f.saturation, f.glow}, {f.fringe * 0.0022f, f.corners, 0, 0}});
     rhi::textures(*pass, rhi::Stage::fragment, {{r.hdr.get(), r.clamp.get()}, {r.up[0].get(), r.clamp.get()}});
     rhi::draw(*pass, 3);
   }

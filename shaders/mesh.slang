@@ -1,14 +1,14 @@
 #include "common.slang"
 
-struct VsData {
+struct MeshVs {
     float4x4 view_proj;
     float4x4 model;
     float4x4 normal;
     float4 carve;  // x: depth of the carving
 };
 
-// Per frame. Must match Light in src/renderer.cpp.
-struct Light {
+// Per frame.
+struct LightFs {
     float4x4 cascades[3];
     float4 splits;     // xyz: view depth where each cascade ends, w: 1 / shadow map size
     float4 texel;      // xyz: world size of a shadow texel per cascade
@@ -22,25 +22,26 @@ struct Light {
     float4 forward;    // xyz: camera forward
 };
 
-struct MaterialData {
+struct MaterialFs {
     float4 color;
     float4 pbr;  // x: metal, y: rough, z: uv tile, w: surface
 };
 
-// The tuning panel. Must match KnobsFs in src/renderer.cpp, and Surface in src/state.h.
-struct Knobs {
+// The tuning panel. Tints and shines are indexed by Surface in src/state.h.
+struct KnobsFs {
     float4 steps;      // x: number of tones, y: how ragged their borders are, z: plain clay, w: clean paint over old
     float4 glints;     // x: glint strength, y: glint size, zw: where the edge light starts and is full
     float4 relief;     // x: dark creases, y: bright ridges, z: shade in corners, w: edge light strength
     float4 tints[7];   // rgb: tint, w: richness
     float4 shines[7];  // x: shine
 };
-static const int GOLD = 1, CLOTH = 2, GREEN = 3;
+// Values of Surface.
+static const int GOLD = 1, RED_CLOTH = 2, GREEN_CLOTH = 3;
 
-[[vk::binding(0, 1)]] ConstantBuffer<VsData> vsd;
-[[vk::binding(0, 3)]] ConstantBuffer<Light> light;
-[[vk::binding(1, 3)]] ConstantBuffer<MaterialData> mat;
-[[vk::binding(2, 3)]] ConstantBuffer<Knobs> knobs;
+[[vk::binding(0, 1)]] ConstantBuffer<MeshVs> vsd;
+[[vk::binding(0, 3)]] ConstantBuffer<LightFs> light;
+[[vk::binding(1, 3)]] ConstantBuffer<MaterialFs> mat;
+[[vk::binding(2, 3)]] ConstantBuffer<KnobsFs> knobs;
 
 [[vk::binding(0, 2)]] Sampler2D base_map;
 [[vk::binding(1, 2)]] Sampler2D normal_map;
@@ -52,7 +53,7 @@ struct VIn {
     float3 pos : POSITION;
     float3 normal : NORMAL;
     float2 uv : TEXCOORD;
-    float3 tint : COLOR;
+    float3 color : COLOR;
     float3 old : OLD;
     float4 soft : SOFT;
     float4 form : FORM;
@@ -77,7 +78,7 @@ VOut vs(VIn v) {
     o.world = world.xyz;
     o.normal = mul(vsd.normal, float4(lerp(v.soft.xyz, v.normal, vsd.carve.x), 0)).xyz;
     o.uv = v.uv;
-    o.tint = v.tint;
+    o.tint = v.color;
     o.old = v.old;
     o.form = v.form;
     // Model space in meters, so brush strokes stick to models that move.
@@ -177,8 +178,8 @@ float4 fs(VOut i) : SV_Target {
     float3 n = perturb(geo, i.world, uv, normal_map.Sample(uv).xyz * 2 - 1, width);
 
     int surface = int(mat.pbr.w + .5);
-    if (surface == CLOTH && i.form.w > .5)
-        surface = GREEN;
+    if (surface == RED_CLOTH && i.form.w > .5)
+        surface = GREEN_CLOTH;
     float3 base = lerp(i.old, i.tint, knobs.steps.w);
     base = lerp(grade(base, surface), grade(base, GOLD), i.form.z);
     base *= exp(1.2 * (knobs.relief.y * smoothstep(.1, .4, i.form.x) - 1.6 * knobs.relief.x * smoothstep(.08, .4, -i.form.x)));

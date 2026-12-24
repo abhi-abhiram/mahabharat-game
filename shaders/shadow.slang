@@ -1,18 +1,18 @@
 #include "common.slang"
 
-struct VsData {
+struct ShadowVs {
     float4x4 view_proj;
     float4x4 model;
     float4 carve;  // x: depth of the carving
 };
 
-[[vk::binding(0, 1)]] ConstantBuffer<VsData> vsd;
+[[vk::binding(0, 1)]] ConstantBuffer<ShadowVs> vsd;
 
 struct VIn {
     float3 pos : POSITION;
     float3 normal : NORMAL;
     float2 uv : TEXCOORD;
-    float3 tint : COLOR;
+    float3 color : COLOR;
     float3 old : OLD;
     float4 soft : SOFT;
     float4 form : FORM;
