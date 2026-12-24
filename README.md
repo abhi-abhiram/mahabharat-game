@@ -1,10 +1,10 @@
 # Mahabharat
 
-A small, semi-realistic 3D action demo set in a single arena. Custom C++ engine on SDL3.
+A small, Arcane-style 3D action demo set in a single arena. For now the scene holds only the elephant, while the lighting is worked out. Custom C++ engine on SDL3.
 
 ## Build
 
-Needs CMake 3.28+, a C++23 compiler and Python 3. SDL3, GLM, Dear ImGui, fastgltf, stb and the Slang shader compiler are found on the system or downloaded by CMake. The first configure also runs `tools/fetch_assets.py`, which downloads about 30 MB of CC0 assets from [Poly Haven](https://polyhaven.com) into `assets/` (not committed).
+Needs CMake 3.28+, a C++23 compiler, Python 3 and Blender 5.3 with glTF export. SDL3, GLM, Dear ImGui, fastgltf, stb and the Slang shader compiler are found on the system or downloaded by CMake. The first configure also runs `tools/fetch_assets.py`, which builds the elephant with Blender into `assets/` (not committed) if it is missing. The script can also download CC0 assets from [Poly Haven](https://polyhaven.com); none are used right now.
 
 ```sh
 cmake -S . -B build
@@ -12,16 +12,27 @@ cmake --build build -j
 ./build/bin/game
 ```
 
-`./build/bin/game --shot out.png` renders a few frames, saves a screenshot and quits. Add `--cam x,y,z,yaw,pitch` to choose the view.
+`./build/bin/game --shot out.png` renders a few frames, saves a screenshot and quits. Add `--cam x,y,z,yaw,pitch` to choose the view, `--look 1` to `--look 4` to choose the lighting mood, `--knobs file` to use saved tuning, `--before` for the earlier elephant and `--panel` to include the panel.
+
+The editable elephant is `assets/models/arcane_elephant/arcane_elephant.blend`, and `tools/arcane/make.sh` rebuilds it from scratch.
 
 A Debug build (`-DCMAKE_BUILD_TYPE=Debug`) turns on SDL GPU checks and the Vulkan validation layers (package `vulkan-validation-layers`).
 
 ## Rendering
 
-- HDR rendering, tonemapped with AgX (Blender's default view transform, so assets look like they do in Blender)
-- Metallic-roughness PBR with normal maps (glTF materials)
-- Sky lighting baked from an HDRI: spherical harmonics for diffuse, mipmapped reflections for specular. The sun is cut out of the HDRI and becomes the shadow-casting light, so they always agree
+- HDR rendering with 4x MSAA, tonemapped with AgX (Blender's default view transform) plus contrast and saturation
+- Metallic-roughness materials (glTF), lit in hard painted steps whose edges wobble like brush strokes
+- A lighting mood (`Look` in `src/look.*`) sets the sun, a colored edge light that follows the camera, sky and ground fill, and the backdrop. The tuning panel switches moods and changes every value
+- Bloom on gold, gems and bright edges
 - Three cascaded, texel-snapped sun shadow maps with PCF
+
+## Tuning the elephant
+
+The game starts with a panel for changing the carving, paint, light and picture live. Three versions save themselves to `assets/models/arcane_elephant/tuning/version-<n>.txt`.
+
+The panel works on `live.glb`, a full-density model (9.7M triangles) painted per vertex by `tools/arcane/live.py`. It carries a smoothed copy of its normals, the relief and the first paint, which the shaders mix. Without that file the game shows `arcane_elephant.glb`, and the carving knobs do nothing. Once the look is settled, it is meant to be baked into the light model.
+
+`tools/arcane/make.sh` does not work at the moment: the sculpt is finer and split into more pieces than `finish.py bake` expects.
 
 ## Controls
 
@@ -31,7 +42,7 @@ A Debug build (`-DCMAKE_BUILD_TYPE=Debug`) turns on SDL GPU checks and the Vulka
 | W A S D | Move |
 | Q / E | Down / up |
 | Shift | Move faster |
-| F1 | Toggle debug panel |
+| F1 | Show or hide the tuning panel |
 | F12 | Screenshot |
 | Esc | Quit |
 
@@ -39,15 +50,16 @@ A Debug build (`-DCMAKE_BUILD_TYPE=Debug`) turns on SDL GPU checks and the Vulka
 
 ```
 shaders/          Slang shaders, compiled to SPIR-V at build time
-tools/            Asset download script
+tools/            Asset download and elephant build scripts
 src/rhi/rhi.h     GPU interface the renderer talks to
 src/rhi/sdlgpu/   SDL GPU backend (the only code that calls SDL GPU)
-src/renderer.*    Draws a frame: shadows, PBR scene + sky, tonemap, UI
+src/renderer.*    Draws a frame: shadows, painted scene + backdrop, bloom, tonemap, UI
 src/shadow.*      Cascaded shadow fitting
-src/sky.*         Bakes sun, SH lighting and reflections from an HDRI
+src/look.*        Lighting moods
+src/knobs.*       Tuning panel, and saving its settings as text
 src/model.*       glTF loading, materials, placement
-src/image.*       Image and HDR decoding
-src/scene.*       Arena blockout and the level
+src/image.*       Image decoding
+src/scene.*       What is in the level
 src/mesh.*        Procedural shapes
 src/state.*       Game state: start() and step(state, input, dt)
 src/camera.*      Free-fly camera
