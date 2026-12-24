@@ -54,6 +54,7 @@ struct TextureDesc {
   glm::uvec2 size;
   uint32_t layers = 1;
   bool mips = false;
+  int samples = 1;  // 4: multisampled, can only be drawn to and resolved
 };
 
 struct SamplerDesc {
@@ -71,6 +72,7 @@ struct PipelineDesc {
   bool depth_write = true;
   Cull cull = Cull::back;
   bool bias = false;
+  int samples = 1;
   int vs_uniforms = 0;
   int fs_uniforms = 0;
   int fs_samplers = 0;
@@ -79,6 +81,7 @@ struct PipelineDesc {
 struct PassDesc {
   Texture* color = nullptr;
   Texture* depth = nullptr;
+  Texture* resolve = nullptr;  // receives the smoothed result of a multisampled color
   uint32_t layer = 0;  // depth layer to render into
   std::optional<glm::vec4> clear;
 };

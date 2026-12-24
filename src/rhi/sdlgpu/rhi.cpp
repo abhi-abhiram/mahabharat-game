@@ -89,6 +89,8 @@ uint32_t bytes(Attr a) {
   return 0;
 }
 
+SDL_GPUSampleCount samples(int n) { return n == 4 ? SDL_GPU_SAMPLECOUNT_4 : SDL_GPU_SAMPLECOUNT_1; }
+
 using Shader = std::unique_ptr<SDL_GPUShader, std::function<void(SDL_GPUShader*)>>;
 
 std::expected<Shader, std::string> shader(SDL_GPUDevice* dev, const std::string& name, Stage stage, int uniforms,
@@ -170,13 +172,13 @@ Own<Texture> texture(Gpu& g, const TextureDesc& d) {
   SDL_GPUTextureCreateInfo info{};
   info.type = d.layers > 1 ? SDL_GPU_TEXTURETYPE_2D_ARRAY : SDL_GPU_TEXTURETYPE_2D;
   info.format = format(g, d.format);
-  info.usage = SDL_GPU_TEXTUREUSAGE_SAMPLER |
+  info.usage = (d.samples > 1 ? 0 : SDL_GPU_TEXTUREUSAGE_SAMPLER) |
                (depth ? SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET : SDL_GPU_TEXTUREUSAGE_COLOR_TARGET);
   info.width = d.size.x;
   info.height = d.size.y;
   info.layer_count_or_depth = d.layers;
   info.num_levels = mips;
-  info.sample_count = SDL_GPU_SAMPLECOUNT_1;
+  info.sample_count = samples(d.samples);
 
   SDL_GPUTexture* tex = SDL_CreateGPUTexture(g.dev, &info);
   if (!tex) SDL_Log("create texture: %s", SDL_GetError());
@@ -269,6 +271,7 @@ std::expected<Own<Pipeline>, std::string> pipeline(Gpu& g, const PipelineDesc& d
   info.rasterizer_state.enable_depth_bias = d.bias;
   info.rasterizer_state.depth_bias_constant_factor = d.bias ? 1.0f : 0.0f;
   info.rasterizer_state.depth_bias_slope_factor = d.bias ? 2.0f : 0.0f;
+  info.multisample_state.sample_count = samples(d.samples);
   info.depth_stencil_state.compare_op = SDL_GPU_COMPAREOP_LESS_OR_EQUAL;
   info.depth_stencil_state.enable_depth_test = d.depth;
   info.depth_stencil_state.enable_depth_write = d.depth && d.depth_write;
@@ -302,7 +305,11 @@ Own<Pass> pass(Frame& f, const PassDesc& d) {
   if (d.color) {
     c.texture = d.color->tex;
     c.load_op = d.clear ? SDL_GPU_LOADOP_CLEAR : SDL_GPU_LOADOP_LOAD;
-    c.store_op = SDL_GPU_STOREOP_STORE;
+    c.store_op = d.resolve ? SDL_GPU_STOREOP_RESOLVE : SDL_GPU_STOREOP_STORE;
+    if (d.resolve) {
+      c.resolve_texture = d.resolve->tex;
+      c.cycle_resolve_texture = true;
+    }
     c.cycle = d.clear.has_value();
     if (d.clear) c.clear_color = {d.clear->r, d.clear->g, d.clear->b, d.clear->a};
   }
