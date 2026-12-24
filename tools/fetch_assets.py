@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Downloads the CC0 Poly Haven assets the demo uses into assets/. Safe to re-run."""
+"""Builds the elephant and downloads CC0 Poly Haven assets into assets/. Safe to re-run."""
 
 import json
+import subprocess
 import sys
 import urllib.request
 from pathlib import Path
@@ -11,9 +12,8 @@ API = "https://api.polyhaven.com/files/"
 AGENT = {"User-Agent": "mahabharat-game-asset-fetch"}
 RES = "2k"
 
-HDRIS = ["goegap"]
-TEXTURES = ["coast_sand_01"]
-MODELS = ["carved_wooden_elephant", "brass_pot_01"]
+HDRIS: list[str] = []
+TEXTURES: list[str] = []
 
 
 def fetch(url: str) -> bytes:
@@ -36,6 +36,9 @@ def files(asset: str) -> dict:
 
 
 def main() -> int:
+    if not (ROOT / "models/arcane_elephant/arcane_elephant.glb").exists():
+        subprocess.run([Path(__file__).parent / "arcane/make.sh"], check=True)
+
     for a in HDRIS:
         save(files(a)["hdri"][RES]["hdr"]["url"], ROOT / "hdri" / f"{a}_{RES}.hdr")
 
@@ -44,14 +47,6 @@ def main() -> int:
         for key, name in [("Diffuse", "diff"), ("nor_gl", "nor_gl"), ("arm", "arm")]:
             save(f[key][RES]["jpg"]["url"], ROOT / "textures" / a / f"{name}.jpg")
 
-    for a in MODELS:
-        g = files(a)["gltf"][RES]["gltf"]
-        base = ROOT / "models" / a
-        save(g["url"], base / f"{a}_{RES}.gltf")
-        for path, inc in g["include"].items():
-            save(inc["url"], base / path)
-
-    (ROOT / ".complete").touch()
     print("assets ready")
     return 0
 
