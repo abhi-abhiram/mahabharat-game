@@ -53,11 +53,13 @@ Mesh cube() {
 
 Mesh cylinder(int sides) {
   const auto n = static_cast<uint32_t>(sides);
-  const auto angle = [n](uint32_t i) { return 2.0f * std::numbers::pi_v<float> * i / n; };
+  const auto angle = [n](uint32_t i) {
+    return 2.0f * std::numbers::pi_v<float> * static_cast<float>(i) / static_cast<float>(n);
+  };
 
   Mesh side;
   for (uint32_t i = 0; i <= n; ++i) {
-    const float a = angle(i), u = static_cast<float>(i) / n;
+    const float a = angle(i), u = static_cast<float>(i) / static_cast<float>(n);
     side.verts.push_back({around(a) * 0.5f + glm::vec3{0, -0.5f, 0}, around(a), {u, 1}});
     side.verts.push_back({around(a) * 0.5f + glm::vec3{0, 0.5f, 0}, around(a), {u, 0}});
   }

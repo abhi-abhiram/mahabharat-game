@@ -50,12 +50,14 @@ struct View {
   Camera cam;
 };
 
-const std::array<View, 6> views{{{"Whole body", start().cam},
-                                 {"Face", {.pos = {2.6f, 4.6f, 1.9f}, .yaw = -52, .pitch = 0}},
-                                 {"Eye", {.pos = {1.9f, 4.55f, 1.5f}, .yaw = -50, .pitch = 0, .fov = 38}},
-                                 {"Cloth", {.pos = {-1.6f, 2.6f, 4.2f}, .yaw = 3, .pitch = -2, .fov = 42}},
-                                 {"Side", {.pos = {0.6f, 2.9f, 9.5f}, .yaw = 0, .pitch = 1, .fov = 42}},
-                                 {"Back", {.pos = {-7.5f, 3.2f, 5.5f}, .yaw = 54, .pitch = 0, .fov = 42}}}};
+std::array<View, 6> views() {
+  return {{{"Whole body", start().cam},
+           {"Face", {.pos = {2.6f, 4.6f, 1.9f}, .yaw = -52, .pitch = 0}},
+           {"Eye", {.pos = {1.9f, 4.55f, 1.5f}, .yaw = -50, .pitch = 0, .fov = 38}},
+           {"Cloth", {.pos = {-1.6f, 2.6f, 4.2f}, .yaw = 3, .pitch = -2, .fov = 42}},
+           {"Side", {.pos = {0.6f, 2.9f, 9.5f}, .yaw = 0, .pitch = 1, .fov = 42}},
+           {"Back", {.pos = {-7.5f, 3.2f, 5.5f}, .yaw = 54, .pitch = 0, .fov = 42}}}};
+}
 
 const std::vector<Knob>& knobs() {
   static const std::vector<Knob> all = [] {
@@ -184,7 +186,7 @@ Settings draw(const Knob& k, Settings s) {
 
 Settings draw(std::string_view prefix, Settings s) {
   for (const Knob& k : knobs())
-    if (k.id.starts_with(prefix)) s = draw(k, std::move(s));
+    if (k.id.starts_with(prefix)) s = draw(k, s);
   return s;
 }
 
@@ -204,9 +206,9 @@ Settings section(Section id, const char* name, const char* off, Settings s, Sett
   ImGui::SameLine();
   if (ImGui::CollapsingHeader(name, id == carving ? ImGuiTreeNodeFlags_DefaultOpen : 0)) {
     ImGui::BeginDisabled(!toggles()[id].at(s));
-    s = body(std::move(s));
+    s = body(s);
     ImGui::EndDisabled();
-    if (ImGui::Button("Reset this section")) s = reset(id, std::move(s));
+    if (ImGui::Button("Reset this section")) s = reset(id, s);
     ImGui::Spacing();
   }
   ImGui::PopID();
@@ -214,10 +216,10 @@ Settings section(Section id, const char* name, const char* off, Settings s, Sett
 }
 
 Settings paint_body(Settings s) {
-  s = draw("paint.clean", std::move(s));
+  s = draw("paint.clean", s);
   for (const auto& [id, label] : surfaces) {
     if (!ImGui::TreeNode(label)) continue;
-    s = draw(std::string("paint.") + id + ".", std::move(s));
+    s = draw(std::string("paint.") + id + ".", s);
     ImGui::TreePop();
   }
   return s;
@@ -230,13 +232,14 @@ Settings light_body(Settings s) {
     ImGui::EndCombo();
   }
   help("A ready-made set of light colors. Changes the sun and all light and background colors.");
-  return draw("light.", std::move(s));
+  return draw("light.", s);
 }
 
 State camera(State s) {
-  for (size_t i = 0; i < views.size(); ++i) {
+  const auto all = views();
+  for (size_t i = 0; i < all.size(); ++i) {
     if (i % 3) ImGui::SameLine();
-    if (ImGui::Button(views[i].name, {112, 0})) s.cam = views[i].cam;
+    if (ImGui::Button(all[i].name, {112, 0})) s.cam = all[i].cam;
   }
   ImGui::Checkbox("Walk around it", &s.turn);
   help("Slowly circles the elephant.");
@@ -303,12 +306,12 @@ State panel(State s) {
   ImGui::SeparatorText("Knobs");
   if (s.before) ImGui::TextColored({1, 0.6f, 0.4f, 1}, "Showing the old version: knobs do nothing.");
   ImGui::BeginDisabled(s.before);
-  s.set = section(carving, "Carving", "Untick to see the elephant without its fine carving.", std::move(s.set),
-                  [](Settings v) { return draw("carving.", std::move(v)); });
-  s.set = section(paint, "Paint and colors", "Untick to see the first paint.", std::move(s.set), paint_body);
-  s.set = section(light, "Light", "Untick to see the first, softer light.", std::move(s.set), light_body);
-  s.set = section(picture, "Whole picture", "Untick to see the first picture settings.", std::move(s.set),
-                  [](Settings v) { return draw("picture.", std::move(v)); });
+  s.set = section(carving, "Carving", "Untick to see the elephant without its fine carving.", s.set,
+                  [](Settings v) { return draw("carving.", v); });
+  s.set = section(paint, "Paint and colors", "Untick to see the first paint.", s.set, paint_body);
+  s.set = section(light, "Light", "Untick to see the first, softer light.", s.set, light_body);
+  s.set = section(picture, "Whole picture", "Untick to see the first picture settings.", s.set,
+                  [](Settings v) { return draw("picture.", v); });
   ImGui::EndDisabled();
 
   ImGui::SeparatorText("My versions");

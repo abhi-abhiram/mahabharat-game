@@ -197,7 +197,8 @@ Own<Texture> texture(Gpu& g, const TextureDesc& d) {
 }
 
 void upload(Gpu& g, Texture& t, std::span<const std::byte> pixels) {
-  const auto size = static_cast<Uint32>(std::min<size_t>(pixels.size(), t.size.x * t.size.y * pixel_bytes(t.format)));
+  const auto size =
+      static_cast<Uint32>(std::min<size_t>(pixels.size(), size_t{t.size.x} * t.size.y * pixel_bytes(t.format)));
 
   SDL_GPUTransferBufferCreateInfo tinfo{};
   tinfo.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
@@ -253,6 +254,7 @@ std::expected<Own<Pipeline>, std::string> pipeline(Gpu& g, const PipelineDesc& d
   if (!fs) return std::unexpected(fs.error());
 
   std::vector<SDL_GPUVertexAttribute> attrs;
+  attrs.reserve(d.layout.size());
   uint32_t offset = 0;
   for (uint32_t i = 0; i < d.layout.size(); ++i) {
     attrs.push_back({i, 0, element(d.layout[i]), offset});
@@ -410,7 +412,8 @@ bool save(Gpu& g, const Texture& t, const std::string& path) {
   const auto pixels =
       t.format == SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM ? SDL_PIXELFORMAT_BGRX32 : SDL_PIXELFORMAT_RGBX32;
   void* data = SDL_MapGPUTransferBuffer(g.dev, out, false);
-  SDL_Surface* surface = SDL_CreateSurfaceFrom(w, h, pixels, data, w * 4);
+  SDL_Surface* surface =
+      SDL_CreateSurfaceFrom(static_cast<int>(w), static_cast<int>(h), pixels, data, static_cast<int>(w * 4));
   const bool ok = surface && SDL_SavePNG(surface, path.c_str());
   SDL_DestroySurface(surface);
   SDL_UnmapGPUTransferBuffer(g.dev, out);
