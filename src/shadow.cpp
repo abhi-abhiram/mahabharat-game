@@ -12,9 +12,9 @@
 namespace {
 
 constexpr float near = 0.1f;
-constexpr float far = 160.0f;
+constexpr float far = 60.0f;
 constexpr float blend = 0.8f;      // 0: even splits, 1: logarithmic splits
-constexpr float backstop = 80.0f;  // catches casters behind the slice, like tall walls
+constexpr float backstop = 20.0f;  // catches casters behind the slice, like tall walls
 
 float split(int i) {
   const float t = static_cast<float>(i) / cascade_count;

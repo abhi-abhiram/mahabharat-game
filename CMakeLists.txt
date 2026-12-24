@@ -13,12 +13,13 @@ set(BIN_DIR ${CMAKE_BINARY_DIR}/bin)
 include(cmake/deps.cmake)
 include(cmake/shaders.cmake)
 
+add_shader(bloom)
 add_shader(mesh)
 add_shader(shadow)
 add_shader(sky)
 add_shader(tonemap)
 
-if(NOT EXISTS ${CMAKE_SOURCE_DIR}/assets/.complete)
+if(NOT EXISTS ${CMAKE_SOURCE_DIR}/assets/models/arcane_elephant/arcane_elephant.glb)
   find_package(Python3 REQUIRED COMPONENTS Interpreter)
   execute_process(COMMAND ${Python3_EXECUTABLE} ${CMAKE_SOURCE_DIR}/tools/fetch_assets.py COMMAND_ERROR_IS_FATAL ANY)
 endif()
@@ -30,13 +31,14 @@ add_executable(game
   src/app.cpp
   src/camera.cpp
   src/input.cpp
+  src/knobs.cpp
+  src/look.cpp
   src/image.cpp
   src/mesh.cpp
   src/model.cpp
   src/renderer.cpp
   src/scene.cpp
   src/shadow.cpp
-  src/sky.cpp
   src/state.cpp
   src/rhi/sdlgpu/rhi.cpp
   src/rhi/sdlgpu/ui.cpp

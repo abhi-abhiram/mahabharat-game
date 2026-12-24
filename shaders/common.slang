@@ -18,7 +18,23 @@ Fullscreen fullscreen(uint id, float z) {
     return o;
 }
 
-// Must match equirect() in src/sky.cpp.
-float2 equirect(float3 d) {
-    return float2(atan2(d.x, -d.z) / (2 * PI) + 0.5, acos(clamp(d.y, -1, 1)) / PI);
+float hash(float3 p) {
+    p = frac(p * .1031);
+    p += dot(p, p.zyx + 31.32);
+    return frac((p.x + p.y) * p.z);
+}
+
+float noise(float3 p) {
+    float3 i = floor(p), t = frac(p);
+    t = t * t * (3 - 2 * t);
+    float4 near = float4(hash(i), hash(i + float3(1, 0, 0)), hash(i + float3(0, 1, 0)), hash(i + float3(1, 1, 0)));
+    float4 far = float4(hash(i + float3(0, 0, 1)), hash(i + float3(1, 0, 1)), hash(i + float3(0, 1, 1)), hash(i + 1));
+    float4 z = lerp(near, far, t.z);
+    float2 y = lerp(z.xy, z.zw, t.y);
+    return lerp(y.x, y.y, t.x);
+}
+
+// Deepens or irons out the carving. `soft` holds the smooth shape's normal and the height of the carving on it.
+float3 carved(float3 pos, float4 soft, float depth) {
+    return pos + soft.xyz * soft.w * (depth - 1);
 }

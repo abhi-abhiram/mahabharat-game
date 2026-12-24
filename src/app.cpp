@@ -5,7 +5,6 @@
 #include <SDL3/SDL.h>
 
 #include "scene.h"
-#include "sky.h"
 
 std::expected<App, std::string> open(const char* title, int width, int height) {
   Window window{SDL_CreateWindow(title, width, height, SDL_WINDOW_RESIZABLE | SDL_WINDOW_HIGH_PIXEL_DENSITY)};
@@ -19,12 +18,10 @@ std::expected<App, std::string> open(const char* title, int width, int height) {
 
   const auto assets = std::filesystem::path(SDL_GetBasePath()) / "assets";
   const std::string hint = " (run tools/fetch_assets.py)";
-  auto hdri = load_hdr(assets / "hdri" / "goegap_2k.hdr");
-  if (!hdri) return std::unexpected(hdri.error() + hint);
   auto level = world(assets);
   if (!level) return std::unexpected(level.error() + hint);
 
-  auto r = renderer(**gpu, *level, bake(*hdri));
+  auto r = renderer(**gpu, *level);
   if (!r) return std::unexpected(r.error());
 
   return App{std::move(window), std::move(*gpu), std::move(*ui), std::move(*r)};

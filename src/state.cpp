@@ -1,43 +1,29 @@
 #include "state.h"
 
-#include <cmath>
-
+#include <glm/ext/matrix_transform.hpp>
 #include <glm/trigonometric.hpp>
-#include <imgui.h>
 
-State start(glm::vec3 sun) {
-  const Settings set{.sun_yaw = glm::degrees(std::atan2(sun.x, sun.z)), .sun_pitch = glm::degrees(std::asin(sun.y))};
-  return {.cam = {.pos = {0, 4, 22}, .yaw = 0, .pitch = -6}, .set = set};
+Settings worn(const Settings& s) {
+  Settings out = s;
+  if (!s.carving.on) out.carving = {.on = false, .skin = 0, .gold = 0, .cloth = 0};
+  if (!s.paint.on) out.paint = {.on = false, .clay = s.paint.clay, .clean = 0};
+  if (!s.shade.on)
+    out.shade = {.on = false, .sun = 1, .shadow = 0, .ragged = 1, .glint = 0, .edge = 0.5f, .edge_width = 0.38f, .edge_soft = 0.38f};
+  if (!s.finish.on) out.finish = {.on = false, .contrast = 1.2f, .fringe = 0};
+  return out;
+}
+
+State start() {
+  return {.cam = {.pos = {6.0f, 1.7f, 8.0f}, .yaw = -37, .pitch = 7, .fov = 38}, .set = {.look = looks().front()}};
 }
 
 State step(State s, const Input& in, float dt) {
-  s.cam = fly(s.cam, in, s.set.speed, dt);
-  if (in.toggle_ui) s.set.ui = !s.set.ui;
-  return s;
-}
-
-glm::vec3 sun(const Settings& s) {
-  const float yaw = glm::radians(s.sun_yaw), pitch = glm::radians(s.sun_pitch);
-  return {std::cos(pitch) * std::sin(yaw), std::sin(pitch), std::cos(pitch) * std::cos(yaw)};
-}
-
-Settings panel(Settings s, const Camera& cam) {
-  ImGui::SetNextWindowPos({12, 12}, ImGuiCond_FirstUseEver);
-  ImGui::Begin("Debug", nullptr, ImGuiWindowFlags_AlwaysAutoResize);
-  const float fps = ImGui::GetIO().Framerate;
-  ImGui::Text("%.0f fps  %.2f ms", fps, 1000.0f / fps);
-  ImGui::Text("pos %.1f %.1f %.1f", cam.pos.x, cam.pos.y, cam.pos.z);
-  ImGui::SliderFloat("speed", &s.speed, 1.0f, 100.0f);
-  ImGui::SeparatorText("Light");
-  ImGui::SliderFloat("exposure", &s.exposure, -6.0f, 6.0f, "%.1f EV");
-  ImGui::SliderFloat("sun yaw", &s.sun_yaw, -180.0f, 180.0f);
-  ImGui::SliderFloat("sun pitch", &s.sun_pitch, 2.0f, 89.0f);
-  ImGui::SliderFloat("sun power", &s.sun_power, 0.0f, 4.0f);
-  ImGui::SliderFloat("sky power", &s.sky_power, 0.0f, 4.0f);
-  ImGui::Checkbox("show shadow cascades", &s.cascades);
-  ImGui::Separator();
-  ImGui::TextDisabled("Right mouse: look   WASD: move   Q/E: down/up");
-  ImGui::TextDisabled("Shift: fast   F1: hide panel   F12: screenshot");
-  ImGui::End();
+  s.cam = fly(s.cam, in, s.speed, dt);
+  if (s.turn) {
+    const float degrees = 15.0f * dt;
+    s.cam.pos = glm::rotate(glm::mat4{1}, glm::radians(-degrees), glm::vec3{0, 1, 0}) * glm::vec4{s.cam.pos, 1};
+    s.cam.yaw += degrees;
+  }
+  if (in.toggle_ui) s.ui = !s.ui;
   return s;
 }

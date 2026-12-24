@@ -15,6 +15,7 @@
 
 // Metallic-roughness PBR, as in glTF. Texture fields index Model::images; -1 means none.
 struct Material {
+  std::string name;
   glm::vec4 color{1};  // linear
   float metal = 0;
   float rough = 1;

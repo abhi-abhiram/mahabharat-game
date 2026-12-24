@@ -32,14 +32,4 @@ std::expected<Image, std::string> load_image(std::span<const std::byte> bytes) {
   return wrap(pixels, w, h, "embedded image");
 }
 
-std::expected<HdrImage, std::string> load_hdr(const std::filesystem::path& path) {
-  int w = 0, h = 0, n = 0;
-  float* pixels = stbi_loadf(path.c_str(), &w, &h, &n, 3);
-  if (!pixels) return std::unexpected(path.string() + ": " + stbi_failure_reason());
-  const auto* rgb = reinterpret_cast<const glm::vec3*>(pixels);
-  HdrImage img{glm::uvec2(w, h), std::vector<glm::vec3>(rgb, rgb + static_cast<size_t>(w) * h)};
-  stbi_image_free(pixels);
-  return img;
-}
-
 Image solid(std::array<uint8_t, 4> rgba, bool srgb) { return {{1, 1}, {rgba.begin(), rgba.end()}, srgb}; }

@@ -1,11 +1,13 @@
 #include "common.slang"
 
 struct ToneData {
-    float4 params;  // x: exposure multiplier
+    float4 params;  // x: exposure multiplier, y: contrast, z: saturation, w: glow strength
+    float4 lens;    // x: color fringe, y: how dark the corners are
 };
 
 [[vk::binding(0, 3)]] ConstantBuffer<ToneData> tone;
 [[vk::binding(0, 2)]] Sampler2D hdr;
+[[vk::binding(1, 2)]] Sampler2D glow;
 
 [shader("vertex")]
 Fullscreen vs(uint id : SV_VulkanVertexID) {
@@ -32,12 +34,19 @@ float3 agx(float3 c) {
     c = mul(c, inset);
     c = clamp(log2(max(c, 1e-10)), min_ev, max_ev);
     c = (c - min_ev) / (max_ev - min_ev);
-    c = agx_contrast(c);
+    c = pow(max(agx_contrast(c), 0), tone.params.y);
+    c = lerp(dot(c, float3(.2126, .7152, .0722)), c, tone.params.z);
     return mul(c, outset);  // display-encoded, ready for an sRGB screen
 }
 
 [shader("fragment")]
 float4 fs(Fullscreen i) : SV_Target {
-    float3 c = hdr.SampleLevel(i.uv, 0).rgb * tone.params.x;
-    return float4(saturate(agx(c)), 1);
+    float2 split = (i.uv - .5) * tone.lens.x;
+    float3 c = float3(hdr.SampleLevel(i.uv + split, 0).r, hdr.SampleLevel(i.uv, 0).g, hdr.SampleLevel(i.uv - split, 0).b);
+    c += glow.SampleLevel(i.uv, 0).rgb * tone.params.w;
+    float2 edge = i.uv * 2 - 1;
+    float falloff = 1 - tone.lens.y * dot(edge, edge);
+    // Just enough grain to keep the backdrop from banding.
+    float grain = (hash(float3(i.pos.xy, 0)) - .5) * .008;
+    return float4(saturate(agx(c * falloff * tone.params.x) + grain), 1);
 }

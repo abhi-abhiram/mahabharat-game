@@ -42,6 +42,7 @@ int image_of(const fastgltf::Asset& a, const Info& info) {
 Material material(const fastgltf::Asset& a, const fastgltf::Material& m) {
   const auto& c = m.pbrData.baseColorFactor;
   return {
+      .name = std::string(m.name),
       .color = {c[0], c[1], c[2], c[3]},
       .metal = m.pbrData.metallicFactor,
       .rough = m.pbrData.roughnessFactor,
@@ -61,6 +62,18 @@ std::vector<T> read(const fastgltf::Asset& a, const fastgltf::Primitive& p, std:
   return out;
 }
 
+// Visits an attribute of three or four numbers per vertex, if the mesh has it.
+template <class F>
+void each(const fastgltf::Asset& a, const fastgltf::Primitive& p, std::string_view name, F f) {
+  const auto it = p.findAttribute(name);
+  if (it == p.attributes.end()) return;
+  const auto& attr = a.accessors[it->accessorIndex];
+  if (attr.type == fastgltf::AccessorType::Vec4)
+    fastgltf::iterateAccessorWithIndex<glm::vec4>(a, attr, f);
+  else
+    fastgltf::iterateAccessorWithIndex<glm::vec3>(a, attr, [&](glm::vec3 v, size_t i) { f(glm::vec4{v, 1}, i); });
+}
+
 Mesh mesh(const fastgltf::Asset& a, const fastgltf::Primitive& p) {
   const auto& positions = a.accessors[p.findAttribute("POSITION")->accessorIndex];
   const size_t count = positions.count;
@@ -69,7 +82,13 @@ Mesh mesh(const fastgltf::Asset& a, const fastgltf::Primitive& p) {
   const auto uv = read<glm::vec2>(a, p, "TEXCOORD_0", count);
 
   Mesh m;
+  m.verts.reserve(count);
   for (size_t i = 0; i < count; ++i) m.verts.push_back({pos[i], normal[i], uv[i]});
+  each(a, p, "COLOR_0", [&](glm::vec4 v, size_t i) { m.verts[i].color = m.verts[i].old = v; });
+  each(a, p, "_OLD", [&](glm::vec4 v, size_t i) { m.verts[i].old = v; });
+  for (Vertex& v : m.verts) v.soft = {v.normal, 0};
+  each(a, p, "_SOFT", [&](glm::vec4 v, size_t i) { m.verts[i].soft = v; });
+  each(a, p, "_FORM", [&](glm::vec4 v, size_t i) { m.verts[i].form = v; });
   const auto& indices = a.accessors[*p.indicesAccessor];
   m.idx.resize(indices.count);
   fastgltf::copyFromAccessor<uint32_t>(a, indices, m.idx.data());
