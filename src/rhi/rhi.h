@@ -6,15 +6,14 @@
 #include <cstddef>
 #include <cstdint>
 #include <expected>
+#include <glm/vec2.hpp>
+#include <glm/vec4.hpp>
 #include <initializer_list>
 #include <memory>
 #include <optional>
 #include <span>
 #include <string>
 #include <vector>
-
-#include <glm/vec2.hpp>
-#include <glm/vec4.hpp>
 
 struct SDL_Window;
 
@@ -82,7 +81,7 @@ struct PassDesc {
   Texture* color = nullptr;
   Texture* depth = nullptr;
   Texture* resolve = nullptr;  // receives the smoothed result of a multisampled color
-  uint32_t layer = 0;  // depth layer to render into
+  uint32_t layer = 0;          // depth layer to render into
   std::optional<glm::vec4> clear;
 };
 

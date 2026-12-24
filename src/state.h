@@ -47,7 +47,7 @@ struct Finish {
   float saturation = 1.3f;
   float glow = 0.12f;
   float fringe = 1;
-  float corners = 0.2f;   // darkens the corners of the picture
+  float corners = 0.2f;  // darkens the corners of the picture
   float backdrop = 1;
 };
 
@@ -65,10 +65,10 @@ Settings worn(const Settings& s);
 struct State {
   Camera cam;
   Settings set;
-  int slot = 1;         // which saved version is being edited
+  int slot = 1;  // which saved version is being edited
   float speed = 5.0f;
-  bool turn = false;    // circle around the elephant
-  bool before = false;  // show the earlier version
+  bool turn = false;      // circle around the elephant
+  bool before = false;    // show the earlier version
   bool cascades = false;  // tint each shadow cascade
   bool ui = true;
 };

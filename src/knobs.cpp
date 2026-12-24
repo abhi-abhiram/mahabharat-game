@@ -1,19 +1,19 @@
 #include "knobs.h"
 
+#include <imgui.h>
+
 #include <algorithm>
 #include <array>
 #include <charconv>
 #include <cmath>
 #include <format>
 #include <functional>
-#include <ranges>
-#include <span>
-#include <vector>
-
 #include <glm/common.hpp>
 #include <glm/exponential.hpp>
 #include <glm/gtc/type_ptr.hpp>
-#include <imgui.h>
+#include <ranges>
+#include <span>
+#include <vector>
 
 namespace {
 
@@ -60,28 +60,42 @@ const std::array<View, 6> views{{{"Whole body", start().cam},
 const std::vector<Knob>& knobs() {
   static const std::vector<Knob> all = [] {
     const auto one = [](auto pick) { return [pick](Settings& s) { return std::span<float>{&pick(s), 1}; }; };
-    const auto color = [](auto pick) { return [pick](Settings& s) { return std::span<float>{glm::value_ptr(pick(s)), 3}; }; };
+    const auto color = [](auto pick) {
+      return [pick](Settings& s) { return std::span<float>{glm::value_ptr(pick(s)), 3}; };
+    };
 #define AT(field) [](Settings& s) -> auto& { return s.field; }
     std::vector<Knob> k{
-        {carving, "carving.skin", "Skin wrinkles", "How deep the wrinkles and folds are. 0 is smooth, 1 is as made.", 0, 2, one(AT(carving.skin))},
-        {carving, "carving.gold", "Gold ornaments", "How much the patterns stand out on the gold.", 0, 2, one(AT(carving.gold))},
-        {carving, "carving.cloth", "Cloth pattern", "How much the embroidery stands out on the cloth.", 0, 2, one(AT(carving.cloth))},
-        {carving, "carving.creases", "Dark lines in creases", "Draws darker lines inside every groove, like ink. Below 0 makes them lighter.", -1, 1, one(AT(carving.creases))},
-        {carving, "carving.ridges", "Bright raised edges", "Brightens everything that sticks out. Below 0 makes it darker.", -1, 1, one(AT(carving.ridges))},
-        {carving, "carving.corners", "Shade in corners", "Soft shade where things touch, such as under the headpiece and ears.", 0, 1, one(AT(carving.corners))},
+        {carving, "carving.skin", "Skin wrinkles", "How deep the wrinkles and folds are. 0 is smooth, 1 is as made.", 0,
+         2, one(AT(carving.skin))},
+        {carving, "carving.gold", "Gold ornaments", "How much the patterns stand out on the gold.", 0, 2,
+         one(AT(carving.gold))},
+        {carving, "carving.cloth", "Cloth pattern", "How much the embroidery stands out on the cloth.", 0, 2,
+         one(AT(carving.cloth))},
+        {carving, "carving.creases", "Dark lines in creases",
+         "Draws darker lines inside every groove, like ink. Below 0 makes them lighter.", -1, 1,
+         one(AT(carving.creases))},
+        {carving, "carving.ridges", "Bright raised edges",
+         "Brightens everything that sticks out. Below 0 makes it darker.", -1, 1, one(AT(carving.ridges))},
+        {carving, "carving.corners", "Shade in corners",
+         "Soft shade where things touch, such as under the headpiece and ears.", 0, 1, one(AT(carving.corners))},
 
-        {paint, "paint.clean", "Clean paint", "1 is clean. 0 is the first paint, with dirt and wear.", 0, 1, one(AT(paint.clean))},
+        {paint, "paint.clean", "Clean paint", "1 is clean. 0 is the first paint, with dirt and wear.", 0, 1,
+         one(AT(paint.clean))},
 
-        {light, "light.yaw", "Sun: left / right", "Which side the sunlight comes from.", -180, 180, one(AT(look.sun_yaw))},
+        {light, "light.yaw", "Sun: left / right", "Which side the sunlight comes from.", -180, 180,
+         one(AT(look.sun_yaw))},
         {light, "light.pitch", "Sun: low / high", "Low sun gives long shadows.", 2, 89, one(AT(look.sun_pitch))},
         {light, "light.sun", "Sun strength", "How bright the sunny side is.", 0, 3, one(AT(shade.sun))},
         {light, "light.sun_color", "Sun color", "", 0, 100, color(AT(look.sun))},
-        {light, "light.shadow", "Shadow darkness", "How dark the side away from the sun gets.", 0, 1, one(AT(shade.shadow))},
+        {light, "light.shadow", "Shadow darkness", "How dark the side away from the sun gets.", 0, 1,
+         one(AT(shade.shadow))},
         {light, "light.sky", "Shadow color, from above", "", 0, 100, color(AT(look.sky))},
         {light, "light.ground", "Shadow color, from below", "", 0, 100, color(AT(look.ground))},
-        {light, "light.bands", "Painted steps", "0 is smooth like a photo. 1 is flat steps of light, like a painting.", 0, 1, one(AT(shade.bands))},
+        {light, "light.bands", "Painted steps", "0 is smooth like a photo. 1 is flat steps of light, like a painting.",
+         0, 1, one(AT(shade.bands))},
         {light, "light.tones", "Number of steps", "Fewer steps look more like a cartoon.", 1, 8, one(AT(shade.tones))},
-        {light, "light.ragged", "Rough brush edges", "How uneven the edges of the light steps are.", 0, 1, one(AT(shade.ragged))},
+        {light, "light.ragged", "Rough brush edges", "How uneven the edges of the light steps are.", 0, 1,
+         one(AT(shade.ragged))},
         {light, "light.glint", "Sparkle", "Bright spots on gold and gems.", 0, 3, one(AT(shade.glint))},
         {light, "light.glint_size", "Sparkle size", "", 0.2f, 4, one(AT(shade.glint_size))},
         {light, "light.edge", "Outline light", "The thin bright line around the elephant.", 0, 3, one(AT(shade.edge))},
@@ -90,10 +104,12 @@ const std::vector<Knob>& knobs() {
         {light, "light.rim", "Outline color", "", 0, 100, color(AT(look.rim))},
 
         {picture, "picture.exposure", "Brightness", "", -3, 3, one(AT(finish.exposure))},
-        {picture, "picture.contrast", "Contrast", "The difference between dark and bright.", 0.8f, 2, one(AT(finish.contrast))},
+        {picture, "picture.contrast", "Contrast", "The difference between dark and bright.", 0.8f, 2,
+         one(AT(finish.contrast))},
         {picture, "picture.saturation", "Color strength", "0 is black and white.", 0, 2, one(AT(finish.saturation))},
         {picture, "picture.glow", "Glow", "Soft light around the brightest spots.", 0, 0.6f, one(AT(finish.glow))},
-        {picture, "picture.fringe", "Color fringe", "Slight color split near the edges of the screen, like a camera lens.", 0, 4, one(AT(finish.fringe))},
+        {picture, "picture.fringe", "Color fringe",
+         "Slight color split near the edges of the screen, like a camera lens.", 0, 4, one(AT(finish.fringe))},
         {picture, "picture.corners", "Dark screen corners", "", 0, 0.5f, one(AT(finish.corners))},
         {picture, "picture.backdrop", "Background brightness", "", 0, 3, one(AT(finish.backdrop))},
         {picture, "picture.high", "Background, top", "", 0, 1, color(AT(look.back_high))},
@@ -103,11 +119,14 @@ const std::vector<Knob>& knobs() {
 #undef AT
     for (size_t i = 0; i < surface_count; ++i) {
       const std::string id = std::string("paint.") + surfaces[i].id;
-      const auto tint = [i](auto member) { return [i, member](Settings& s) -> auto& { return s.paint.tints[i].*member; }; };
+      const auto tint = [i](auto member) {
+        return [i, member](Settings& s) -> auto& { return s.paint.tints[i].*member; };
+      };
       k.push_back({paint, id + ".color", "Tint", "White keeps the painted color.", 0, 1, color(tint(&Tint::color))});
       k.push_back({paint, id + ".bright", "Brightness", "", 0, 3, one(tint(&Tint::bright))});
       k.push_back({paint, id + ".rich", "Color strength", "0 is grey.", 0, 2.5f, one(tint(&Tint::rich))});
-      k.push_back({paint, id + ".shine", "Shine", "0 is dull like chalk, 2 is polished.", 0, 2, one(tint(&Tint::shine))});
+      k.push_back(
+          {paint, id + ".shine", "Shine", "0 is dull like chalk, 2 is polished.", 0, 2, one(tint(&Tint::shine))});
     }
     return k;
   }();
@@ -115,10 +134,11 @@ const std::vector<Knob>& knobs() {
 }
 
 const std::array<Toggle, section_count>& toggles() {
-  static const std::array<Toggle, section_count> all{{{"carving.on", [](Settings& s) -> bool& { return s.carving.on; }},
-                                                      {"paint.on", [](Settings& s) -> bool& { return s.paint.on; }},
-                                                      {"light.on", [](Settings& s) -> bool& { return s.shade.on; }},
-                                                      {"picture.on", [](Settings& s) -> bool& { return s.finish.on; }}}};
+  static const std::array<Toggle, section_count> all{
+      {{"carving.on", [](Settings& s) -> bool& { return s.carving.on; }},
+       {"paint.on", [](Settings& s) -> bool& { return s.paint.on; }},
+       {"light.on", [](Settings& s) -> bool& { return s.shade.on; }},
+       {"picture.on", [](Settings& s) -> bool& { return s.finish.on; }}}};
   return all;
 }
 
@@ -229,7 +249,8 @@ State camera(State s) {
 
 std::string text(const Settings& settings) {
   Settings s = settings;
-  std::string out = std::format("mood {}\n", std::ranges::find(looks(), s.look.name, &Look::name) - looks().begin() + 1);
+  std::string out =
+      std::format("mood {}\n", std::ranges::find(looks(), s.look.name, &Look::name) - looks().begin() + 1);
   for (const Toggle& t : toggles()) out += std::format("{} {}\n", t.id, t.at(s) ? 1 : 0);
   for (const Knob& k : knobs()) {
     out += k.id;
@@ -247,11 +268,13 @@ Settings parse(Settings s, std::string_view text) {
   };
   for (const auto row : text | std::views::split('\n')) {
     const auto words = std::string_view(row) | std::views::split(' ') |
-                       std::views::transform([](auto w) { return std::string_view(w); }) | std::ranges::to<std::vector>();
+                       std::views::transform([](auto w) { return std::string_view(w); }) |
+                       std::ranges::to<std::vector>();
     const auto values = words | std::views::drop(1) | std::views::transform(number) | std::ranges::to<std::vector>();
     if (values.empty() || !std::ranges::all_of(values, [](float v) { return std::isfinite(v); })) continue;
 
-    if (words[0] == "mood") s.look = looks()[static_cast<size_t>(std::clamp(values[0], 1.0f, static_cast<float>(looks().size()))) - 1];
+    if (words[0] == "mood")
+      s.look = looks()[static_cast<size_t>(std::clamp(values[0], 1.0f, static_cast<float>(looks().size()))) - 1];
     for (const Toggle& t : toggles())
       if (words[0] == t.id) t.at(s) = values[0] != 0;
     for (const Knob& k : knobs()) {
@@ -314,7 +337,8 @@ State panel(State s) {
   if (ImGui::TreeNode("For developers")) {
     const float fps = ImGui::GetIO().Framerate;
     ImGui::Text("%.0f fps  %.2f ms", fps, 1000.0f / fps);
-    ImGui::Text("%.2f,%.2f,%.2f,%.0f,%.0f  fov %.0f", s.cam.pos.x, s.cam.pos.y, s.cam.pos.z, s.cam.yaw, s.cam.pitch, s.cam.fov);
+    ImGui::Text("%.2f,%.2f,%.2f,%.0f,%.0f  fov %.0f", s.cam.pos.x, s.cam.pos.y, s.cam.pos.z, s.cam.yaw, s.cam.pitch,
+                s.cam.fov);
     ImGui::Checkbox("show shadow cascades", &s.cascades);
     ImGui::TreePop();
   }

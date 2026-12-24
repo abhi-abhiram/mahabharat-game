@@ -32,8 +32,7 @@ Input poll() {
 
   if (!ui::wants_keys()) {
     const bool* keys = SDL_GetKeyboardState(nullptr);
-    in.move = {axis(keys, SDL_SCANCODE_A, SDL_SCANCODE_D),
-               axis(keys, SDL_SCANCODE_Q, SDL_SCANCODE_E),
+    in.move = {axis(keys, SDL_SCANCODE_A, SDL_SCANCODE_D), axis(keys, SDL_SCANCODE_Q, SDL_SCANCODE_E),
                axis(keys, SDL_SCANCODE_S, SDL_SCANCODE_W)};
     in.fast = keys[SDL_SCANCODE_LSHIFT];
   }

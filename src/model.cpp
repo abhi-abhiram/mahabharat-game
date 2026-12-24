@@ -1,15 +1,14 @@
 #include "model.h"
 
 #include <algorithm>
-#include <limits>
-#include <span>
-
 #include <fastgltf/core.hpp>
 #include <fastgltf/glm_element_traits.hpp>
 #include <fastgltf/tools.hpp>
 #include <glm/common.hpp>
 #include <glm/ext/matrix_transform.hpp>
 #include <glm/gtc/type_ptr.hpp>
+#include <limits>
+#include <span>
 
 namespace {
 

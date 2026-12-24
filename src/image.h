@@ -5,11 +5,10 @@
 #include <cstdint>
 #include <expected>
 #include <filesystem>
+#include <glm/vec2.hpp>
 #include <span>
 #include <string>
 #include <vector>
-
-#include <glm/vec2.hpp>
 
 // 8-bit RGBA pixels. `srgb` marks color data (base color) as opposed to data maps (normals, roughness).
 struct Image {

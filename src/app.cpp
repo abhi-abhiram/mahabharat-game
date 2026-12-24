@@ -1,8 +1,8 @@
 #include "app.h"
 
-#include <filesystem>
-
 #include <SDL3/SDL.h>
+
+#include <filesystem>
 
 #include "scene.h"
 

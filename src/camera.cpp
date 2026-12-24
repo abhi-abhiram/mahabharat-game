@@ -30,6 +30,4 @@ Camera fly(Camera c, const Input& in, float speed, float dt) {
 
 glm::mat4 view(const Camera& c) { return glm::lookAt(c.pos, c.pos + forward(c), up); }
 
-glm::mat4 proj(const Camera& c, float aspect) {
-  return glm::perspective(glm::radians(c.fov), aspect, 0.1f, 2000.0f);
-}
+glm::mat4 proj(const Camera& c, float aspect) { return glm::perspective(glm::radians(c.fov), aspect, 0.1f, 2000.0f); }

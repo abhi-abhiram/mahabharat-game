@@ -3,12 +3,11 @@
 #include <cstdint>
 #include <expected>
 #include <filesystem>
-#include <string>
-#include <vector>
-
 #include <glm/mat4x4.hpp>
 #include <glm/vec3.hpp>
 #include <glm/vec4.hpp>
+#include <string>
+#include <vector>
 
 #include "image.h"
 #include "mesh.h"
@@ -19,11 +18,11 @@ struct Material {
   glm::vec4 color{1};  // linear
   float metal = 0;
   float rough = 1;
-  float tile = 1;      // UV repeat
+  float tile = 1;  // UV repeat
   int base = -1;
   int normal = -1;
-  int mr = -1;         // g: roughness, b: metal
-  int ao = -1;         // r: occlusion
+  int mr = -1;  // g: roughness, b: metal
+  int ao = -1;  // r: occlusion
 };
 
 struct Part {

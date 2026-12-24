@@ -1,13 +1,12 @@
 #include "renderer.h"
 
 #include <algorithm>
-#include <ranges>
-#include <string_view>
-#include <tuple>
-
 #include <glm/common.hpp>
 #include <glm/exponential.hpp>
 #include <glm/matrix.hpp>
+#include <ranges>
+#include <string_view>
+#include <tuple>
 
 #include "shadow.h"
 #include "ui.h"
@@ -48,9 +47,9 @@ struct MaterialFs {
 };
 
 struct KnobsFs {
-  glm::vec4 steps;   // tones, ragged, clay, clean
-  glm::vec4 glints;  // glint, glint size, edge start, edge end
-  glm::vec4 relief;  // creases, ridges, corners, edge strength
+  glm::vec4 steps;                              // tones, ragged, clay, clean
+  glm::vec4 glints;                             // glint, glint size, edge start, edge end
+  glm::vec4 relief;                             // creases, ridges, corners, edge strength
   std::array<glm::vec4, surface_count> tints;   // rgb, richness
   std::array<glm::vec4, surface_count> shines;  // x: shine
 };
@@ -89,7 +88,8 @@ GpuMesh upload(rhi::Gpu& gpu, const Mesh& m) {
 }
 
 Surface surface(std::string_view name) {
-  static constexpr std::array<std::string_view, surface_count> names{"skin", "gold", "cloth", "green", "tusk", "gem", "eye"};
+  static constexpr std::array<std::string_view, surface_count> names{"skin", "gold", "cloth", "green",
+                                                                     "tusk", "gem",  "eye"};
   const auto it = std::ranges::find(names, name);
   return it == names.end() ? eyes : static_cast<Surface>(it - names.begin());
 }
@@ -106,7 +106,9 @@ void add(Renderer& r, rhi::Gpu& gpu, const Model& model, uint32_t version) {
     return (i >= 0 ? r.textures[tex0 + i] : r.textures[fallback]).get();
   };
   for (const Material& m : model.materials)
-    r.materials.push_back({m, surface(m.name), {map(m.base, white_srgb), map(m.normal, flat_normal), map(m.mr, white), map(m.ao, white)}});
+    r.materials.push_back({m,
+                           surface(m.name),
+                           {map(m.base, white_srgb), map(m.normal, flat_normal), map(m.mr, white), map(m.ao, white)}});
 
   for (const Part& p : model.parts) r.items.push_back({version, mesh0 + p.mesh, mat0 + p.material, p.at});
 }
@@ -185,16 +187,34 @@ std::expected<Renderer, std::string> renderer(rhi::Gpu& gpu, const std::vector<M
   using rhi::Format;
   const std::vector<Attr> layout{Attr::vec3, Attr::vec3, Attr::vec2, Attr::vec3, Attr::vec3, Attr::vec4, Attr::vec4};
 
-  auto mesh = rhi::pipeline(gpu, {.shader = "mesh", .layout = layout, .colors = {Format::rgba16f},
-                                  .samples = samples, .vs_uniforms = 1, .fs_uniforms = 3, .fs_samplers = 5});
-  auto shadow = rhi::pipeline(gpu, {.shader = "shadow", .layout = layout, .colors = {},
-                                    .cull = rhi::Cull::none, .bias = true, .vs_uniforms = 1});
-  auto sky_pipe = rhi::pipeline(gpu, {.shader = "sky", .colors = {Format::rgba16f}, .depth_write = false,
-                                      .cull = rhi::Cull::none, .samples = samples, .fs_uniforms = 1});
-  auto bloom_pipe = rhi::pipeline(gpu, {.shader = "bloom", .colors = {Format::rgba16f}, .depth = false,
-                                        .cull = rhi::Cull::none, .fs_uniforms = 1, .fs_samplers = 2});
-  auto tonemap = rhi::pipeline(gpu, {.shader = "tonemap", .colors = {Format::screen}, .depth = false,
-                                     .cull = rhi::Cull::none, .fs_uniforms = 1, .fs_samplers = 2});
+  auto mesh = rhi::pipeline(gpu, {.shader = "mesh",
+                                  .layout = layout,
+                                  .colors = {Format::rgba16f},
+                                  .samples = samples,
+                                  .vs_uniforms = 1,
+                                  .fs_uniforms = 3,
+                                  .fs_samplers = 5});
+  auto shadow = rhi::pipeline(
+      gpu,
+      {.shader = "shadow", .layout = layout, .colors = {}, .cull = rhi::Cull::none, .bias = true, .vs_uniforms = 1});
+  auto sky_pipe = rhi::pipeline(gpu, {.shader = "sky",
+                                      .colors = {Format::rgba16f},
+                                      .depth_write = false,
+                                      .cull = rhi::Cull::none,
+                                      .samples = samples,
+                                      .fs_uniforms = 1});
+  auto bloom_pipe = rhi::pipeline(gpu, {.shader = "bloom",
+                                        .colors = {Format::rgba16f},
+                                        .depth = false,
+                                        .cull = rhi::Cull::none,
+                                        .fs_uniforms = 1,
+                                        .fs_samplers = 2});
+  auto tonemap = rhi::pipeline(gpu, {.shader = "tonemap",
+                                     .colors = {Format::screen},
+                                     .depth = false,
+                                     .cull = rhi::Cull::none,
+                                     .fs_uniforms = 1,
+                                     .fs_samplers = 2});
   for (const auto* p : {&mesh, &shadow, &sky_pipe, &bloom_pipe, &tonemap})
     if (!*p) return std::unexpected(p->error());
 
@@ -209,8 +229,8 @@ std::expected<Renderer, std::string> renderer(rhi::Gpu& gpu, const std::vector<M
       .compare = rhi::sampler(gpu, {.wrap = rhi::Wrap::clamp, .compare = true}),
   };
 
-  for (const Image& img : {solid({255, 255, 255, 255}, true), solid({255, 255, 255, 255}, false),
-                           solid({128, 128, 255, 255}, false)})
+  for (const Image& img :
+       {solid({255, 255, 255, 255}, true), solid({255, 255, 255, 255}, false), solid({128, 128, 255, 255}, false)})
     r.textures.push_back(upload(gpu, img));
 
   r.shadow_map = rhi::texture(gpu, {Format::depth, {shadow_size, shadow_size}, cascade_count});
@@ -248,7 +268,8 @@ void render(Renderer& r, rhi::Gpu& gpu, const State& state) {
   }
 
   {
-    auto pass = rhi::pass(*frame, {.color = r.color.get(), .depth = r.depth.get(), .resolve = r.hdr.get(), .clear = glm::vec4{0}});
+    auto pass = rhi::pass(
+        *frame, {.color = r.color.get(), .depth = r.depth.get(), .resolve = r.hdr.get(), .clear = glm::vec4{0}});
     rhi::bind(*pass, *r.mesh);
     rhi::push(*frame, rhi::Stage::fragment, 0, light(s, shadows));
     rhi::push(*frame, rhi::Stage::fragment, 2, knobs(s.set));
@@ -256,7 +277,8 @@ void render(Renderer& r, rhi::Gpu& gpu, const State& state) {
       const GpuMaterial& mat = r.materials[it.material];
       rhi::push(*frame, rhi::Stage::vertex, 0,
                 MeshVs{view_proj, it.at, glm::transpose(glm::inverse(it.at)), carve(s.set.carving, mat.surface)});
-      rhi::push(*frame, rhi::Stage::fragment, 1, MaterialFs{mat.m.color, {mat.m.metal, mat.m.rough, mat.m.tile, mat.surface}});
+      rhi::push(*frame, rhi::Stage::fragment, 1,
+                MaterialFs{mat.m.color, {mat.m.metal, mat.m.rough, mat.m.tile, mat.surface}});
       rhi::textures(*pass, rhi::Stage::fragment,
                     {{mat.maps[0], r.repeat.get()},
                      {mat.maps[1], r.repeat.get()},
@@ -271,7 +293,11 @@ void render(Renderer& r, rhi::Gpu& gpu, const State& state) {
     const Look& l = s.set.look;
     const float dim = s.set.finish.backdrop;
     rhi::push(*frame, rhi::Stage::fragment, 0,
-              SkyFs{glm::inverse(view_proj), {s.cam.pos, 0}, {l.back_high * dim, 0}, {l.back_glow * dim, 0}, {l.back_low * dim, 0}});
+              SkyFs{glm::inverse(view_proj),
+                    {s.cam.pos, 0},
+                    {l.back_high * dim, 0},
+                    {l.back_glow * dim, 0},
+                    {l.back_low * dim, 0}});
     rhi::draw(*pass, 3);
   }
 

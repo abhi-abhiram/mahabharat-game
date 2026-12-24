@@ -1,9 +1,10 @@
+#include "ui.h"
+
 #include <imgui.h>
 #include <imgui_impl_sdl3.h>
 #include <imgui_impl_sdlgpu3.h>
 
 #include "rhi/sdlgpu/types.h"
-#include "ui.h"
 
 namespace ui {
 

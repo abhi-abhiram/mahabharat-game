@@ -1,9 +1,9 @@
+#include <SDL3/SDL.h>
+
 #include <algorithm>
 #include <bit>
 #include <cstring>
 #include <functional>
-
-#include <SDL3/SDL.h>
 
 #include "rhi/sdlgpu/types.h"
 
@@ -60,11 +60,16 @@ SDL_GPUTextureFormat depth_format(SDL_GPUDevice* dev) {
 
 SDL_GPUTextureFormat format(const Gpu& g, Format f) {
   switch (f) {
-    case Format::screen: return g.screen;
-    case Format::rgba8: return SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
-    case Format::srgb8: return SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM_SRGB;
-    case Format::rgba16f: return SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT;
-    case Format::depth: return g.depth;
+    case Format::screen:
+      return g.screen;
+    case Format::rgba8:
+      return SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+    case Format::srgb8:
+      return SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM_SRGB;
+    case Format::rgba16f:
+      return SDL_GPU_TEXTUREFORMAT_R16G16B16A16_FLOAT;
+    case Format::depth:
+      return g.depth;
   }
   return SDL_GPU_TEXTUREFORMAT_INVALID;
 }
@@ -73,18 +78,24 @@ uint32_t pixel_bytes(SDL_GPUTextureFormat f) { return f == SDL_GPU_TEXTUREFORMAT
 
 SDL_GPUVertexElementFormat element(Attr a) {
   switch (a) {
-    case Attr::vec2: return SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2;
-    case Attr::vec3: return SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3;
-    case Attr::vec4: return SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4;
+    case Attr::vec2:
+      return SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2;
+    case Attr::vec3:
+      return SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3;
+    case Attr::vec4:
+      return SDL_GPU_VERTEXELEMENTFORMAT_FLOAT4;
   }
   return SDL_GPU_VERTEXELEMENTFORMAT_INVALID;
 }
 
 uint32_t bytes(Attr a) {
   switch (a) {
-    case Attr::vec2: return 8;
-    case Attr::vec3: return 12;
-    case Attr::vec4: return 16;
+    case Attr::vec2:
+      return 8;
+    case Attr::vec3:
+      return 12;
+    case Attr::vec4:
+      return 16;
   }
   return 0;
 }
@@ -216,7 +227,8 @@ uint32_t mips(const Texture& t) { return t.mips; }
 
 Own<Sampler> sampler(Gpu& g, const SamplerDesc& d) {
   const auto filter = d.filter == Filter::linear ? SDL_GPU_FILTER_LINEAR : SDL_GPU_FILTER_NEAREST;
-  const auto wrap = d.wrap == Wrap::repeat ? SDL_GPU_SAMPLERADDRESSMODE_REPEAT : SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
+  const auto wrap =
+      d.wrap == Wrap::repeat ? SDL_GPU_SAMPLERADDRESSMODE_REPEAT : SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
 
   SDL_GPUSamplerCreateInfo info{};
   info.min_filter = filter;
@@ -324,7 +336,8 @@ Own<Pass> pass(Frame& f, const PassDesc& d) {
     z.stencil_store_op = SDL_GPU_STOREOP_DONT_CARE;
     z.layer = static_cast<Uint8>(d.layer);
   }
-  return Own<Pass>(new Pass{SDL_BeginGPURenderPass(f.cmd, d.color ? &c : nullptr, d.color ? 1 : 0, d.depth ? &z : nullptr)});
+  return Own<Pass>(
+      new Pass{SDL_BeginGPURenderPass(f.cmd, d.color ? &c : nullptr, d.color ? 1 : 0, d.depth ? &z : nullptr)});
 }
 
 void bind(Pass& p, const Pipeline& pipe) { SDL_BindGPUGraphicsPipeline(p.pass, pipe.pipe); }
@@ -394,7 +407,8 @@ bool save(Gpu& g, const Texture& t, const std::string& path) {
   SDL_WaitForGPUFences(g.dev, true, &fence, 1);
   SDL_ReleaseGPUFence(g.dev, fence);
 
-  const auto pixels = t.format == SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM ? SDL_PIXELFORMAT_BGRX32 : SDL_PIXELFORMAT_RGBX32;
+  const auto pixels =
+      t.format == SDL_GPU_TEXTUREFORMAT_B8G8R8A8_UNORM ? SDL_PIXELFORMAT_BGRX32 : SDL_PIXELFORMAT_RGBX32;
   void* data = SDL_MapGPUTransferBuffer(g.dev, out, false);
   SDL_Surface* surface = SDL_CreateSurfaceFrom(w, h, pixels, data, w * 4);
   const bool ok = surface && SDL_SavePNG(surface, path.c_str());

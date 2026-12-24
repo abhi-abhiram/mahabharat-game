@@ -2,10 +2,9 @@
 
 #include <algorithm>
 #include <array>
+#include <glm/geometric.hpp>
 #include <numbers>
 #include <ranges>
-
-#include <glm/geometric.hpp>
 
 namespace {
 
@@ -48,7 +47,8 @@ Mesh cube() {
       {{{0, 0, 1}, {1, 0, 0}}},
       {{{0, 0, -1}, {-1, 0, 0}}},
   }};
-  return std::ranges::fold_left(faces, Mesh{}, [](Mesh m, const auto& f) { return merge(std::move(m), quad(f[0], f[1])); });
+  return std::ranges::fold_left(faces, Mesh{},
+                                [](Mesh m, const auto& f) { return merge(std::move(m), quad(f[0], f[1])); });
 }
 
 Mesh cylinder(int sides) {

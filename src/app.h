@@ -1,10 +1,10 @@
 #pragma once
 
+#include <SDL3/SDL_video.h>
+
 #include <expected>
 #include <memory>
 #include <string>
-
-#include <SDL3/SDL_video.h>
 
 #include "renderer.h"
 #include "rhi/rhi.h"

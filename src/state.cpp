@@ -8,7 +8,14 @@ Settings worn(const Settings& s) {
   if (!s.carving.on) out.carving = {.on = false, .skin = 0, .gold = 0, .cloth = 0};
   if (!s.paint.on) out.paint = {.on = false, .clay = s.paint.clay, .clean = 0};
   if (!s.shade.on)
-    out.shade = {.on = false, .sun = 1, .shadow = 0, .ragged = 1, .glint = 0, .edge = 0.5f, .edge_width = 0.38f, .edge_soft = 0.38f};
+    out.shade = {.on = false,
+                 .sun = 1,
+                 .shadow = 0,
+                 .ragged = 1,
+                 .glint = 0,
+                 .edge = 0.5f,
+                 .edge_width = 0.38f,
+                 .edge_soft = 0.38f};
   if (!s.finish.on) out.finish = {.on = false, .contrast = 1.2f, .fringe = 0};
   return out;
 }
