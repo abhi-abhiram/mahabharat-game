@@ -11,7 +11,7 @@
 
 #include "app.h"
 #include "input.h"
-#include "knobs.h"
+#include "panel.h"
 #include "state.h"
 #include "ui.h"
 

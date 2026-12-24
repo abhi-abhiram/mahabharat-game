@@ -10,4 +10,4 @@ Checks: >
   -bugprone-signed-bitwise,
   -performance-enum-size
 WarningsAsErrors: '*'
-HeaderFilterRegex: '/(src|tests)/'
+HeaderFilterRegex: '/(src|kit|tests)/'

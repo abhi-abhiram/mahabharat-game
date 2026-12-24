@@ -27,15 +27,16 @@ file(MAKE_DIRECTORY ${BIN_DIR})
 file(CREATE_LINK ${CMAKE_SOURCE_DIR}/assets ${BIN_DIR}/assets SYMBOLIC)
 
 add_executable(game
+  kit/knobs/knobs.cpp
   src/main.cpp
   src/app.cpp
   src/camera.cpp
   src/input.cpp
-  src/knobs.cpp
   src/look.cpp
   src/image.cpp
   src/mesh.cpp
   src/model.cpp
+  src/panel.cpp
   src/renderer.cpp
   src/scene.cpp
   src/shadow.cpp
@@ -43,7 +44,7 @@ add_executable(game
   src/rhi/sdlgpu/rhi.cpp
   src/rhi/sdlgpu/ui.cpp
 )
-target_include_directories(game PRIVATE src)
+target_include_directories(game PRIVATE src .)
 target_link_libraries(game PRIVATE SDL3::SDL3 glm::glm imgui fastgltf::fastgltf stb)
 target_compile_definitions(game PRIVATE GLM_FORCE_DEPTH_ZERO_TO_ONE GLM_FORCE_RADIANS)
 # Designated initializers leave defaulted fields out on purpose.
@@ -51,12 +52,18 @@ target_compile_options(game PRIVATE -Wall -Wextra -Wpedantic -Wno-missing-field-
 set_target_properties(game PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${BIN_DIR} COMPILE_WARNING_AS_ERROR ON)
 add_dependencies(game shaders)
 
-# Built and run by ./check.
-add_executable(knobs_test EXCLUDE_FROM_ALL
-  tests/knobs_test.cpp src/knobs.cpp src/state.cpp src/look.cpp src/camera.cpp)
-target_include_directories(knobs_test PRIVATE src)
-target_link_libraries(knobs_test PRIVATE glm::glm imgui)
-target_compile_definitions(knobs_test PRIVATE GLM_FORCE_DEPTH_ZERO_TO_ONE GLM_FORCE_RADIANS)
-target_compile_options(knobs_test PRIVATE -Wall -Wextra -Wpedantic -Wno-missing-field-initializers -fsanitize=address,undefined)
-target_link_options(knobs_test PRIVATE -fsanitize=address,undefined)
-set_target_properties(knobs_test PROPERTIES COMPILE_WARNING_AS_ERROR ON)
+# Tests, built and run by ./check. The example of each kit module is its test.
+function(add_check name)
+  add_executable(${name} EXCLUDE_FROM_ALL ${ARGN})
+  target_include_directories(${name} PRIVATE src .)
+  target_link_libraries(${name} PRIVATE glm::glm imgui)
+  target_compile_definitions(${name} PRIVATE GLM_FORCE_DEPTH_ZERO_TO_ONE GLM_FORCE_RADIANS)
+  target_compile_options(${name} PRIVATE -Wall -Wextra -Wpedantic -Wno-missing-field-initializers -fsanitize=address,undefined)
+  target_link_options(${name} PRIVATE -fsanitize=address,undefined)
+  set_target_properties(${name} PROPERTIES COMPILE_WARNING_AS_ERROR ON RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR}/tests)
+  add_dependencies(tests ${name})
+endfunction()
+
+add_custom_target(tests)
+add_check(kit_knobs kit/knobs/example.cpp kit/knobs/knobs.cpp)
+add_check(panel tests/panel_test.cpp src/panel.cpp src/state.cpp src/look.cpp src/camera.cpp kit/knobs/knobs.cpp)

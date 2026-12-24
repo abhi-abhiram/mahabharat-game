@@ -20,14 +20,15 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 BUILD = ROOT / "build-debug"
 MAX_LINES = 450
+KIT_LINES = 200  # a whole kit module, without its example and test helpers
 
 # The map of the code: what each module does, and which others it may include. Enforced by `rules`.
 MODULES = {
-    "main": ("The game loop. All reading and writing of files happens here", "app input knobs state ui"),
+    "main": ("The game loop. All reading and writing of files happens here", "app input panel state ui"),
     "app": ("Opens the window, the graphics card and the level", "renderer rhi scene ui"),
     "renderer": ("Draws a frame: shadows, scene, glow, final picture", "gpu_data model rhi shadow state ui"),
     "gpu_data": ("What C++ sends to the shaders", "mesh rhi shadow state"),
-    "knobs": ("The tuning panel, and its settings as text", "state"),
+    "panel": ("The elephant's tuning panel, and its settings as text", "kit/knobs state"),
     "state": ("The game's state and its step function", "camera input look"),
     "scene": ("What is in the level", "model"),
     "model": ("Loads glTF files", "image mesh"),
@@ -39,13 +40,15 @@ MODULES = {
     "look": ("Lighting moods", ""),
     "mesh": ("Vertices and simple shapes", ""),
     "image": ("Loads pictures", ""),
+    # Reusable in any project: may include other kit modules, never the game.
+    "kit/knobs": ("Sliders, color pickers and boxes for C++ values, and saving them as text", ""),
 }
 
 # Libraries that only some modules may touch. The first match counts.
 LIBRARIES = {
     "SDL3/SDL_gpu.h": "rhi",
     "SDL3/": "app input main rhi",
-    "imgui": "knobs ui",
+    "imgui": "kit/knobs panel ui",
     "fastgltf/": "model",
     "stb": "image",
 }
@@ -68,15 +71,18 @@ def sources(*folders):
 
 
 def module(path):
-    """src/rhi/sdlgpu/rhi.cpp -> rhi, src/knobs.h -> knobs"""
-    name = Path(path).stem
-    return "rhi" if Path(path).parts[0] == "rhi" and name != "ui" else name
+    """rhi/sdlgpu/rhi.cpp -> rhi, panel.h -> panel, kit/knobs/knobs.h -> kit/knobs"""
+    parts, name = Path(path).parts, Path(path).stem
+    if parts[0] == "kit":
+        return "/".join(parts[:2])
+    return "rhi" if parts[0] == "rhi" and name != "ui" else name
 
 
 def rules():
     out, used = [], {m: set() for m in MODULES}
-    for p in sources("src"):
-        rel, me = p.relative_to(ROOT), module(p.relative_to(ROOT / "src"))
+    for p in sources("src", "kit"):
+        rel = p.relative_to(ROOT)
+        me = module(rel if rel.parts[0] == "kit" else rel.relative_to("src"))
         if me not in MODULES:
             out.append(f"{rel}: new module '{me}'. Add it to MODULES in ./check, with what it does and what it may include.")
             continue
@@ -98,7 +104,16 @@ def rules():
                 out.append(f"check: MODULES lets '{me}' include '{other}', but it doesn't. Remove it, so the map stays true.")
             if me in MODULES[other][1].split():
                 out.append(f"check: '{me}' and '{other}' include each other. Move what they share into one of them.")
-    for p in [*sources("src", "tests"), *(ROOT / "shaders").glob("*.slang")]:
+            if me.startswith("kit/") and not other.startswith("kit/"):
+                out.append(f"check: '{me}' may not use '{other}', which belongs to the game. Pass the data in as a value.")
+    for folder in sorted(p for p in (ROOT / "kit").iterdir() if p.is_dir()):
+        name = f"kit/{folder.name}"
+        if not (folder / "example.cpp").exists():
+            out.append(f"{name}: no example.cpp. Every kit module has one; it shows the module in use and tests it.")
+        n = sum(len(p.read_text().splitlines()) for p in folder.iterdir() if p.stem == folder.name)
+        if n > KIT_LINES:
+            out.append(f"{name}: {n} lines, the limit is {KIT_LINES}. It may be doing more than one job.")
+    for p in [*sources("src", "kit", "tests"), *(ROOT / "shaders").glob("*.slang")]:
         if (n := len(p.read_text().splitlines())) > MAX_LINES:
             out.append(f"{p.relative_to(ROOT)}: {n} lines, the limit is {MAX_LINES}. Split it by job.")
     for p in (ROOT / "tools").rglob("*.py"):
@@ -110,7 +125,7 @@ def rules():
 
 
 def style():
-    code, text = run("clang-format", "--dry-run", "-Werror", *sources("src", "tests"))
+    code, text = run("clang-format", "--dry-run", "-Werror", *sources("src", "kit", "tests"))
     files = sorted({line.split(":")[0].removeprefix(f"{ROOT}/") for line in text.splitlines() if "error:" in line})
     return [f"{f}: not in the project's format. Run ./check fix." for f in files] or ([text] if code else [])
 
@@ -118,7 +133,7 @@ def style():
 def build():
     code, text = run("cmake", "-S", ".", "-B", BUILD, "-DCMAKE_BUILD_TYPE=Debug", limit=900)  # the first one downloads libraries
     if not code:
-        code, text = run("cmake", "--build", BUILD, "-j", os.cpu_count(), "--target", "game", "knobs_test", limit=900)
+        code, text = run("cmake", "--build", BUILD, "-j", os.cpu_count(), "--target", "game", "tests", limit=900)
     return [line for line in text.splitlines() if re.search(r"error|Error", line)] or [text] if code else []
 
 
@@ -127,8 +142,8 @@ def lint():
         return run("clang-tidy", "-p", BUILD, "--quiet", p)[1].splitlines()
 
     with ThreadPoolExecutor(max(1, os.cpu_count() // 2)) as pool:
-        lines = {line for part in pool.map(one, [p for p in sources("src") if p.suffix == ".cpp"]) for line in part}
-    ours = (f"{ROOT}/src/", f"{ROOT}/tests/")
+        lines = {line for part in pool.map(one, [p for p in sources("src", "kit", "tests") if p.suffix == ".cpp"]) for line in part}
+    ours = tuple(f"{ROOT}/{folder}/" for folder in ("src", "kit", "tests"))
     return sorted(line.removeprefix(f"{ROOT}/") for line in lines if line.startswith(ours) and " error: " in line)
 
 
@@ -213,8 +228,13 @@ static_assert(start_of(vertex_layout.size()) == sizeof(Vertex), "vertex_layout i
 
 
 def test():
-    code, text = run(BUILD / "knobs_test", env=os.environ | {"ASAN_OPTIONS": "detect_leaks=0"})
-    return text.splitlines()[:30] if code else []
+    def one(name):
+        code, text = run(BUILD / "tests" / name, env=os.environ | {"ASAN_OPTIONS": "detect_leaks=0"})
+        return [f"{name}: {line}" for line in text.splitlines()[:20]] if code else []
+
+    names = ["kit_" + p.parent.name for p in (ROOT / "kit").glob("*/example.cpp")] + ["panel"]
+    with ThreadPoolExecutor(4) as pool:
+        return [line for lines in pool.map(one, names) for line in lines]
 
 
 def game():
@@ -253,7 +273,7 @@ def timed(step):
 
 def main(names):
     if names == ["fix"]:
-        return run("clang-format", "-i", *sources("src", "tests"))[0]
+        return run("clang-format", "-i", *sources("src", "kit", "tests"))[0]
     first, second = [rules, style, build], [layout, lint, test, game]  # the second group needs a finished build
     known = {s.__name__: s for s in first + second}
     if unknown := set(names) - set(known):
