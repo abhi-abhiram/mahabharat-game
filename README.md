@@ -16,7 +16,7 @@ cmake --build build -j
 
 The editable elephant is `assets/models/arcane_elephant/arcane_elephant.blend`, and `tools/arcane/make.sh` rebuilds it from scratch.
 
-A Debug build (`-DCMAKE_BUILD_TYPE=Debug`) turns on SDL GPU checks and the Vulkan validation layers (package `vulkan-validation-layers`).
+`./check` builds and tests everything without opening a window. It needs clang-format, clang-tidy, `spirv-dis` (package `spirv-tools`) and the Vulkan validation layers (package `vulkan-validation-layers`).
 
 ## Rendering
 
@@ -56,6 +56,7 @@ src/rhi/sdlgpu/   SDL GPU backend (the only code that calls SDL GPU)
 src/renderer.*    Draws a frame: shadows, painted scene + backdrop, bloom, tonemap, UI
 src/shadow.*      Cascaded shadow fitting
 src/look.*        Lighting moods
+src/gpu_data.h    Data sent to the shaders
 src/knobs.*       Tuning panel, and saving its settings as text
 src/model.*       glTF loading, materials, placement
 src/image.*       Image decoding
