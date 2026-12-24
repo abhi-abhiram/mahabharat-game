@@ -48,5 +48,15 @@ target_link_libraries(game PRIVATE SDL3::SDL3 glm::glm imgui fastgltf::fastgltf 
 target_compile_definitions(game PRIVATE GLM_FORCE_DEPTH_ZERO_TO_ONE GLM_FORCE_RADIANS)
 # Designated initializers leave defaulted fields out on purpose.
 target_compile_options(game PRIVATE -Wall -Wextra -Wpedantic -Wno-missing-field-initializers)
-set_target_properties(game PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${BIN_DIR})
+set_target_properties(game PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${BIN_DIR} COMPILE_WARNING_AS_ERROR ON)
 add_dependencies(game shaders)
+
+# Built and run by ./check.
+add_executable(knobs_test EXCLUDE_FROM_ALL
+  tests/knobs_test.cpp src/knobs.cpp src/state.cpp src/look.cpp src/camera.cpp)
+target_include_directories(knobs_test PRIVATE src)
+target_link_libraries(knobs_test PRIVATE glm::glm imgui)
+target_compile_definitions(knobs_test PRIVATE GLM_FORCE_DEPTH_ZERO_TO_ONE GLM_FORCE_RADIANS)
+target_compile_options(knobs_test PRIVATE -Wall -Wextra -Wpedantic -Wno-missing-field-initializers -fsanitize=address,undefined)
+target_link_options(knobs_test PRIVATE -fsanitize=address,undefined)
+set_target_properties(knobs_test PROPERTIES COMPILE_WARNING_AS_ERROR ON)
