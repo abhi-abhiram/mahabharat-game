@@ -1,0 +1,13 @@
+# Only checks that find real mistakes. Naming and layout are clang-format's job.
+Checks: >
+  -*,
+  bugprone-*,
+  clang-analyzer-*,
+  misc-unused-*,
+  performance-*,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-macro-parentheses,
+  -bugprone-signed-bitwise,
+  -performance-enum-size
+WarningsAsErrors: '*'
+HeaderFilterRegex: '/(src|kit|tests)/'
